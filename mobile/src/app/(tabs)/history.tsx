@@ -2,43 +2,43 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 
-import { DeliveryCard } from '@/components/cards/DeliveryCards';
-import { Button } from '@/components/common/Button';
+import { OrderCard } from '@/components/cards/OrderCards';
 import { Segmented } from '@/components/common/Inputs';
 import { FadeIn, Header, Screen } from '@/components/common/Layout';
+import { Button } from '@/components/common/Button';
 import { EmptyState } from '@/components/common/Surfaces';
 import { spacing } from '@/constants/theme';
+import { useApp } from '@/contexts/AppContext';
 import { useData } from '@/contexts/DataContext';
 
-export default function CustomerDeliveries() {
+/** Completed deliveries across platforms, with a shortcut to record a correction. */
+export default function History() {
+  const app = useApp();
   const data = useData();
-  const [tab, setTab] = useState<'active' | 'past'>('active');
-  const list = data.deliveries.filter((d) => (tab === 'active' ? d.status !== 'delivered' : d.status === 'delivered'));
+  const [scope, setScope] = useState<'platform' | 'all'>('platform');
+  const list = data.deliveredOrders().filter((o) => scope === 'all' || o.platform === app.platform);
+
   return (
     <Screen>
-      <Header back={false} title="Deliveries" subtitle="Track orders and see how each doorstep was reached." />
+      <Header back={false} title="Delivery history" subtitle="Completed deliveries. Add a voice correction while it’s fresh." />
       <Segmented
         options={[
-          { value: 'active', label: 'Active' },
-          { value: 'past', label: 'Delivered' },
+          { value: 'platform', label: 'This platform' },
+          { value: 'all', label: 'All platforms' },
         ]}
-        value={tab}
-        onChange={setTab}
+        value={scope}
+        onChange={setScope}
       />
       <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
         {list.length ? (
-          list.map((d, i) => (
-            <FadeIn key={d.id} index={i}>
-              <DeliveryCard delivery={d} address={data.getAddress(d.addressId)} perspective="customer" onPress={() => router.push(`/customer/track/${d.id}`)} />
+          list.map((o, i) => (
+            <FadeIn key={o.id} index={i} style={{ gap: spacing.xs }}>
+              <OrderCard order={o} hasMemory={!!data.memoryFor(o)} onPress={() => router.push(`/order/${o.id}`)} />
+              <Button title="Record a voice correction" icon="mic" size="sm" variant="ghost" onPress={() => router.push(`/correction/${o.id}`)} />
             </FadeIn>
           ))
         ) : (
-          <EmptyState
-            icon="package"
-            title={tab === 'active' ? 'No active deliveries' : 'No past deliveries'}
-            body={tab === 'active' ? 'Place a demo order from Home to try live tracking.' : 'Completed deliveries will appear here.'}
-            action={tab === 'active' ? <Button title="Go to Home" variant="secondary" full={false} onPress={() => router.push('/customer/home')} /> : undefined}
-          />
+          <EmptyState icon="clock" title="No completed deliveries" body="Delivered orders appear here." />
         )}
       </View>
     </Screen>
