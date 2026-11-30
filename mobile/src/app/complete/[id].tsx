@@ -9,6 +9,8 @@ import { Card, EmptyState } from '@/components/common/Surfaces';
 import { SuccessCheck } from '@/components/common/SuccessCheck';
 import { spacing } from '@/constants/theme';
 import { useData } from '@/contexts/DataContext';
+import { getPlatform } from '@/constants/platforms';
+import { directionsForOrder } from '@/services/memory/memory';
 import { formatCurrency, formatTime } from '@/utils/format';
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -27,13 +29,14 @@ function Row({ label, value }: { label: string; value: string }) {
 export default function DeliveryComplete() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const data = useData();
-  const d = data.getDelivery(id);
-  const a = d ? data.getAddress(d.addressId) : undefined;
+  const d = data.getOrder(id);
+  const memory = d ? data.memoryFor(d) : undefined;
+  const s = d ? directionsForOrder(d, memory).structured : undefined;
 
   if (!d)
     return (
       <Screen>
-        <EmptyState icon="package" title="Delivery not found" action={<Button title="Dashboard" full={false} onPress={() => router.replace('/agent/dashboard')} />} />
+        <EmptyState icon="package" title="Order not found" action={<Button title="Dashboard" full={false} onPress={() => router.replace('/home')} />} />
       </Screen>
     );
 
@@ -44,8 +47,8 @@ export default function DeliveryComplete() {
       edges={['top', 'bottom']}
       footer={
         <View style={{ gap: spacing.xs }}>
-          <Button title="Record feedback for next agent" icon="mic" onPress={() => router.replace(`/agent/correction/${d.id}`)} />
-          <Button title="Return to dashboard" variant="secondary" onPress={() => router.dismissTo('/agent/dashboard')} />
+          <Button title="Record feedback for next agent" icon="mic" onPress={() => router.replace(`/correction/${d.id}`)} />
+          <Button title="Return to dashboard" variant="secondary" onPress={() => router.dismissTo('/home')} />
         </View>
       }
     >
@@ -56,7 +59,7 @@ export default function DeliveryComplete() {
             Delivery completed
           </AppText>
           <AppText variant="body" color="textSecondary" align="center">
-            {d.orderId} delivered to {d.customerName} at {formatTime(d.deliveredAt)}.
+            {d.orderCode} delivered to {d.customerRef} at {formatTime(d.deliveredAt)}.
           </AppText>
         </FadeIn>
       </View>
@@ -64,9 +67,11 @@ export default function DeliveryComplete() {
         <Card padded={false} style={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.xs }}>
           <Row label="Completed at" value={formatTime(d.deliveredAt)} />
           <Divider />
-          <Row label="Address" value={a ? `${a.label} · ${a.areaLine}` : '—'} />
+          <Row label="Platform" value={getPlatform(d.platform).name} />
           <Divider />
-          <Row label="Landmark" value={a?.structured.landmarks[0] ?? '—'} />
+          <Row label="Address" value={d.addressText} />
+          <Divider />
+          <Row label="Landmark" value={s?.landmarks[0] ?? d.landmarks[0] ?? '—'} />
           <Divider />
           <Row label="Items" value={d.itemsSummary} />
           <Divider />
@@ -75,7 +80,7 @@ export default function DeliveryComplete() {
           <Row label="Earnings" value={formatCurrency(d.earnings)} />
         </Card>
         <AppText variant="caption" color="textSecondary" align="center" style={{ marginTop: spacing.md }}>
-          Was anything different on the ground? A 10-second voice note helps the next agent find this door first time.
+          Was anything different on the ground? A 10-second voice note helps the next partner — on any platform — find this door first time.
         </AppText>
       </FadeIn>
     </Screen>
