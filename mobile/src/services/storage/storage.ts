@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const STORAGE_KEYS = {
-  app: 'liveroute:app:v1',
-  data: 'liveroute:data:v1',
+  app: 'liveroute:app:v2',
+  data: 'liveroute:data:v2',
 } as const;
 
 export async function loadJson<T>(key: string): Promise<T | null> {
