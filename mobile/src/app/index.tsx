@@ -21,14 +21,13 @@ export default function Splash() {
     const t = setTimeout(
       () => {
         if (!app.onboarded) router.replace('/onboarding');
-        else if (app.role === 'customer') router.replace('/customer/home');
-        else if (app.role === 'agent') router.replace('/agent/dashboard');
-        else router.replace('/role');
+        else if (!app.platform) router.replace('/platform');
+        else router.replace('/home');
       },
       reduced ? 400 : 1900,
     );
     return () => clearTimeout(t);
-  }, [app.hydrated, data.hydrated, app.onboarded, app.role, reduced]);
+  }, [app.hydrated, data.hydrated, app.onboarded, app.platform, reduced]);
 
   return (
     <View style={styles.root} accessibilityLabel="LiveRoute. Every voice finds its destination.">
