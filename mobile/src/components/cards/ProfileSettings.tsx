@@ -232,7 +232,7 @@ export function ProfileSettings() {
         onClose={() => setSheet(null)}
         profile={profile}
         onSave={(p) => {
-          app.update(role === 'customer' ? { customerProfile: p } : { agentProfile: p });
+          app.update({ agentProfile: p });
           toast('Details saved', 'success');
         }}
       />
@@ -241,7 +241,7 @@ export function ProfileSettings() {
         visible={sheet === 'logout'}
         onClose={() => setSheet(null)}
         title="Log out?"
-        subtitle="You’ll return to role selection. Your saved addresses stay on this device."
+        subtitle="You’ll return to onboarding and platform selection. Address memory stays on this device."
         footer={
           <View style={{ gap: spacing.xs }}>
             <Button
@@ -249,8 +249,8 @@ export function ProfileSettings() {
               variant="danger"
               onPress={() => {
                 setSheet(null);
-                app.setRole(null);
-                router.replace('/role');
+                app.logout();
+                router.replace('/onboarding');
               }}
             />
             <Button title="Cancel" variant="secondary" onPress={() => setSheet(null)} />
@@ -263,7 +263,7 @@ export function ProfileSettings() {
         visible={sheet === 'reset'}
         onClose={() => setSheet(null)}
         title="Reset demo data?"
-        subtitle="Addresses, deliveries and corrections are replaced with the original sample data."
+        subtitle="Orders, address memory, corrections and call history are replaced with the original sample data."
         footer={
           <View style={{ gap: spacing.xs }}>
             <Button
