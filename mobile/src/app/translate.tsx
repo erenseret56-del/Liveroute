@@ -86,13 +86,13 @@ function Bubble({ m, rate }: { m: Message; rate: number }) {
 }
 
 export default function Translate() {
-  const params = useLocalSearchParams<{ deliveryId?: string; as?: string }>();
+  const params = useLocalSearchParams<{ orderId?: string }>();
   const app = useApp();
   const data = useData();
-  const delivery = params.deliveryId ? data.getDelivery(params.deliveryId) : undefined;
-  const [customerLang, setCustomerLang] = useState<LanguageCode>(delivery?.customerLanguage ?? app.customerLanguage);
+  const order = params.orderId ? data.getOrder(params.orderId) : undefined;
+  const [customerLang, setCustomerLang] = useState<LanguageCode>(order?.customerLanguage ?? 'kn');
   const [agentLang, setAgentLang] = useState<LanguageCode>(app.agentLanguage);
-  const [speaker, setSpeaker] = useState<'customer' | 'agent'>(params.as === 'agent' ? 'agent' : 'customer');
+  const [speaker, setSpeaker] = useState<'customer' | 'agent'>('agent');
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [messages, setMessages] = useState<Message[]>([]);
   const [panelKey, setPanelKey] = useState(0);
@@ -119,7 +119,7 @@ export default function Translate() {
   return (
     <Screen>
       <Header
-        overline={delivery ? `Order ${delivery.orderId}` : 'Live translation'}
+        overline={order ? `${order.orderCode} · ${order.customerRef}` : 'Live translation'}
         title="Customer ⇄ Agent"
         subtitle="Speak or pick a phrase. Each message shows the original words and the translation, clearly separated."
       />
