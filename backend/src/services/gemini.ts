@@ -15,10 +15,12 @@ Return ONLY a JSON object with exactly these keys:
 {
   "originalTranscript": string,            // the transcript, unchanged
   "language": string,                      // language code given by the caller
-  "landmarks": string[],                   // named places used as reference points, as the customer named them (e.g. "Shiv Mandir", "Iyengar Bakery"). Transliterate to Latin script and keep the original in parentheses if it was not in Latin script.
+  "landmarks": string[],                   // named places used as reference points, as the customer named them (e.g. "Shiv Mandir", "Iyengar Bakery", "Medical shop"). Transliterate to Latin script and keep the original in parentheses if it was not in Latin script.
+  "streets": string[],                     // street / road names mentioned ("11th Main", "Temple Street"), else []
   "directions": [{ "step": number, "instruction": string, "original": string, "maneuver": "left"|"right"|"straight"|"uturn"|"arrive"|"other" }],
                                            // ordered steps. "instruction" is short, imperative, in English (e.g. "Take the first left"). "original" is the customer's exact words for that step, in the original language/script.
   "visualClues": string[],                 // things to look for: colours, gates, trees, shop signs (e.g. "Blue gate")
+  "buildingDescription": string|null,      // the destination building ("Apartment with blue gate", "Independent house"), else null
   "houseNumber": string|null,
   "floor": string|null,
   "gateDescription": string|null,
