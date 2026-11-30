@@ -76,7 +76,7 @@ export function Header({
           <IconButton
             icon="arrow-left"
             label="Go back"
-            onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/role')))}
+            onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/home')))}
           />
         ) : (
           <View style={{ width: sizes.iconButton }} />
