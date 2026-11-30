@@ -174,7 +174,7 @@ export function VoiceCapturePanel({ language, languageLabel, sttProvider, demoTe
                 <View style={{ gap: spacing.xs }}>
                   {sttProvider ? <Button title="Retry transcription" icon="refresh-cw" size="sm" variant="secondary" onPress={confirm} /> : null}
                   {demoText ? (
-                    <Button title={`Use demo transcript (${languageLabel})`} icon="play-circle" size="sm" variant="champagne" onPress={() => onTranscript(demoText, 'demo', rec.uri)} />
+                    <Button title={demoLabel ?? `Use demo transcript (${languageLabel})`} icon="play-circle" size="sm" variant="champagne" onPress={() => onTranscript(demoText, 'demo', rec.uri)} />
                   ) : null}
                   <Button title="Type it instead" icon="edit-3" size="sm" variant="ghost" onPress={() => setMode('type')} />
                 </View>
