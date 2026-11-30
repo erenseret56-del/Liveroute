@@ -15,6 +15,7 @@ import { spacing } from '@/constants/theme';
 import { getLanguage } from '@/constants/languages';
 import { useApp } from '@/contexts/AppContext';
 import { useData } from '@/contexts/DataContext';
+import { directionsForOrder } from '@/services/memory/memory';
 import { useToast } from '@/contexts/ToastContext';
 import { DEMO_CORRECTION } from '@/data/demo';
 import { proposeCorrection, type CorrectionProposal } from '@/services/ai/corrections';
@@ -28,8 +29,8 @@ export default function Correction() {
   const app = useApp();
   const data = useData();
   const toast = useToast();
-  const d = data.getDelivery(id);
-  const a = d ? data.getAddress(d.addressId) : undefined;
+  const d = data.getOrder(id);
+  const memory = d ? data.memoryFor(d) : undefined;
   const [lang, setLang] = useState<LanguageCode>('en');
   const [stage, setStage] = useState<Stage>('record');
   const [transcript, setTranscript] = useState('');
@@ -37,15 +38,15 @@ export default function Correction() {
   const [steps, setSteps] = useState<ProcessStep[]>([]);
   const [proposal, setProposal] = useState<CorrectionProposal | null>(null);
 
-  if (!d || !a)
+  if (!d)
     return (
       <Screen>
         <Header title="Correction" />
-        <EmptyState icon="edit-3" title="Delivery not found" />
+        <EmptyState icon="edit-3" title="Order not found" />
       </Screen>
     );
 
-  const previous = a.structured;
+  const previous = directionsForOrder(d, memory).structured;
 
   const onTranscript = async (t: string, src: ResultSource) => {
     setTranscript(t);
@@ -67,7 +68,7 @@ export default function Correction() {
 
   const save = () => {
     if (!proposal) return;
-    const c = data.saveCorrection({ addressId: a.id, deliveryId: d.id, agentName: app.agentProfile.name, transcript, proposal });
+    const c = data.saveCorrection({ orderId: d.id, agentName: app.agentProfile.name, transcript, proposal });
     if (!c) {
       toast('Could not save the correction', 'error');
       return;
@@ -82,27 +83,18 @@ export default function Correction() {
       footer={
         stage === 'review' ? (
           <View style={{ gap: spacing.xs }}>
-            <Button title="Save correction" icon="save" onPress={save} disabled={!app.privacy.allowCorrectionsFromAgents} />
+            <Button title="Save correction" icon="save" onPress={save} />
             <Button title="Record again" icon="mic" variant="ghost" onPress={() => setStage('record')} />
           </View>
         ) : stage === 'saved' ? (
           <View style={{ gap: spacing.xs }}>
-            <Button
-              title="See it as the customer"
-              icon="eye"
-              variant="secondary"
-              onPress={() => {
-                app.setRole('customer');
-                router.dismissAll();
-                router.replace(`/customer/address/${a.id}`);
-              }}
-            />
-            <Button title="Return to dashboard" onPress={() => router.dismissTo('/agent/dashboard')} />
+            <Button title="Open address memory" icon="bookmark" variant="secondary" onPress={() => memory && router.replace(`/memory/${memory.id}`)} disabled={!memory} />
+            <Button title="Return to dashboard" onPress={() => router.dismissTo('/home')} />
           </View>
         ) : undefined
       }
     >
-      <Header overline={`Order ${d.orderId}`} title="What was different?" subtitle="Speak a quick correction. The next agent to this door gets your updated directions." />
+      <Header overline={`Order ${d.orderCode}`} title="What was different?" subtitle="Speak a quick correction. The next partner at this door gets your updated directions." />
 
       {stage === 'record' ? (
         <FadeIn style={{ gap: spacing.lg }}>
@@ -151,7 +143,7 @@ export default function Correction() {
             <AppText variant="bodyMedium">{proposal.summary}</AppText>
           </Card>
           {proposal.fallbackReason ? <Notice tone="warning" title="AI unavailable — used on-device parser" body={proposal.fallbackReason} /> : null}
-          {!app.privacy.allowCorrectionsFromAgents ? <Notice tone="warning" title="Corrections disabled" body="This customer has turned off agent corrections for their addresses." /> : null}
+          {!app.privacy.shareAddressMemory ? <Notice tone="neutral" title="Sharing is off" body="This correction is saved to address memory on this device only." /> : null}
 
           <SectionHeader title="Previous directions" />
           <DirectionsList steps={previous.directions} dense />
@@ -191,7 +183,7 @@ export default function Correction() {
             Correction saved
           </AppText>
           <AppText variant="body" color="textSecondary" align="center">
-            {a.label} is now on version {a.version}. The next delivery here starts with your updated directions.
+            Address memory for {d.addressText} is now on version {memory?.version ?? 1}. The next delivery here — on any platform — starts with your updated directions.
           </AppText>
         </View>
       ) : null}
