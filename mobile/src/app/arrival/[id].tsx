@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { DirectionsList } from '@/components/cards/AddressCards';
 import { AppText } from '@/components/common/AppText';
@@ -13,18 +13,18 @@ import type { MapMarker } from '@/components/maps/mapTypes';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useApp } from '@/contexts/AppContext';
 import { useData } from '@/contexts/DataContext';
+import { directionsForOrder } from '@/services/memory/memory';
 import { haversine } from '@/services/maps/geo';
 import { speak } from '@/services/speech/tts';
 import { formatDistance } from '@/utils/format';
 
-/** Final approach: landmark, gate clue, last directions, shared customer location, confirm. */
+/** Final approach: landmark, gate clue, last directions and confirmation. */
 export default function Arrival() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const app = useApp();
   const data = useData();
-  const d = data.getDelivery(id);
-  const a = d ? data.getAddress(d.addressId) : undefined;
-  const s = a?.structured;
+  const d = data.getOrder(id);
+  const s = d ? directionsForOrder(d, data.memoryFor(d)).structured : undefined;
 
   const clue = s?.gateDescription ?? s?.visualClues[0] ?? null;
   const finalLine = (() => {
@@ -41,20 +41,18 @@ export default function Arrival() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  if (!d || !a || !s)
+  if (!d || !s)
     return (
       <Screen>
         <Header title="Arrival" />
-        <EmptyState icon="map-pin" title="Delivery not found" />
+        <EmptyState icon="map-pin" title="Order not found" />
       </Screen>
     );
 
-  const customerShared = d.customerSharingLocation && d.customerLocation;
-  const distanceToCustomer = customerShared && d.agentPosition ? haversine(d.agentPosition, d.customerLocation!) : null;
+  const distanceToDoor = d.agentPosition && d.coordinate ? haversine(d.agentPosition, d.coordinate) : null;
   const markers: MapMarker[] = [
-    ...(a.coordinate ? [{ id: 'dest', coordinate: a.coordinate, kind: 'destination' as const, title: a.label }] : []),
+    ...(d.coordinate ? [{ id: 'dest', coordinate: d.coordinate, kind: 'destination' as const, title: d.customerRef }] : []),
     ...(d.agentPosition ? [{ id: 'agent', coordinate: d.agentPosition, kind: 'agent' as const, title: 'You' }] : []),
-    ...(customerShared ? [{ id: 'cust', coordinate: d.customerLocation!, kind: 'customer' as const, title: d.customerName }] : []),
   ];
 
   return (
@@ -65,16 +63,16 @@ export default function Arrival() {
             title="Confirm delivery"
             icon="check-circle"
             onPress={() => {
-              data.setDeliveryStatus(d.id, 'delivered');
-              data.updateDelivery(d.id, { agentPosition: a.coordinate ?? d.agentPosition });
-              router.replace(`/agent/complete/${d.id}`);
+              data.setOrderStatus(d.id, 'delivered');
+              data.updateOrder(d.id, { agentPosition: d.coordinate ?? d.agentPosition });
+              router.replace(`/complete/${d.id}`);
             }}
           />
-          <Button title="Back to navigation" variant="ghost" icon="navigation" onPress={() => (router.canGoBack() ? router.back() : router.replace(`/agent/navigate/${d.id}`))} />
+          <Button title="Back to navigation" variant="ghost" icon="navigation" onPress={() => (router.canGoBack() ? router.back() : router.replace(`/navigate/${d.id}`))} />
         </View>
       }
     >
-      <Header overline="Arrival mode" title="You’re almost there." subtitle={`${d.customerName} · ${a.areaLine}`} />
+      <Header overline="Arrival mode" title="You’re almost there." subtitle={`${d.customerRef} · ${d.addressText}`} />
 
       <FadeIn>
         <View style={styles.clue}>
@@ -114,15 +112,16 @@ export default function Arrival() {
       </FadeIn>
 
       <FadeIn index={3}>
-        <SectionHeader title="Customer location" />
-        {customerShared ? (
-          <Notice tone="success" icon="user" title={`${d.customerName} is sharing live location`} body={distanceToCustomer != null ? `About ${formatDistance(distanceToCustomer)} from you.` : 'Shown on the map below.'} />
-        ) : (
-          <Notice tone="neutral" icon="lock" title="Not shared" body="The customer hasn’t chosen to share their live location. Use the doorstep clues, or message them." />
-        )}
-        {a.coordinate ? (
+        <SectionHeader title="Drop location" />
+        <Notice
+          tone="neutral"
+          icon="map-pin"
+          title={distanceToDoor != null ? `About ${formatDistance(distanceToDoor)} to the drop pin` : 'Drop pin from the platform'}
+          body="The customer stays in their delivery app, so LiveRoute uses the platform’s drop pin plus the spoken doorstep clues."
+        />
+        {d.coordinate ? (
           <View style={styles.map}>
-            <LiveMap style={StyleSheet.absoluteFill} initialCenter={a.coordinate} initialZoom={17} markers={markers} arrivalZone={{ center: a.coordinate, radius: 200 }} />
+            <LiveMap style={StyleSheet.absoluteFill} initialCenter={d.coordinate} initialZoom={17} markers={markers} arrivalZone={{ center: d.coordinate, radius: 200 }} />
           </View>
         ) : null}
       </FadeIn>
@@ -131,8 +130,8 @@ export default function Arrival() {
         <SectionHeader title="All doorstep directions" />
         <DirectionsList steps={s.directions} activeIndex={Math.max(0, s.directions.length - 1)} dense />
         <View style={{ flexDirection: 'row', gap: spacing.xs, marginTop: spacing.md }}>
-          <Button title="Call" icon="phone" variant="secondary" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${d.customerPhone.replace(/\s/g, '')}`)} />
-          <Button title="Message" icon="message-circle" variant="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/translate', params: { deliveryId: d.id, as: 'agent' } })} />
+          <Button title="Call assistant" icon="phone-call" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/find')} />
+          <Button title="Translate" icon="message-circle" variant="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/translate', params: { orderId: d.id } })} />
         </View>
       </FadeIn>
       <View style={{ height: spacing.md }} />
