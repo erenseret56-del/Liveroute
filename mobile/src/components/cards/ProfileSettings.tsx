@@ -114,72 +114,72 @@ export function ProfileSettings() {
       <SectionHeader title="Account" />
       <Group>
         <ListRow icon="user" title="Personal details" subtitle={[profile.email, profile.phone].filter(Boolean).join(' · ')} onPress={() => setSheet('personal')} />
-        {role === 'customer' ? <ListRow icon="map-pin" title="Saved addresses" subtitle={`${data.addresses.length} saved`} onPress={() => router.push('/customer/addresses')} /> : null}
-        {role === 'agent' ? (
-          <ListRow icon="power" title="Availability" subtitle={app.agentOnline ? 'Online — receiving deliveries' : 'Offline'} right={<Toggle value={app.agentOnline} onChange={(v) => app.update({ agentOnline: v })} label="Online" />} chevron={false} />
-        ) : null}
+        <ListRow
+          icon="layers"
+          title="Delivery platform"
+          subtitle={`${platform.name} · switch platform`}
+          right={<PlatformMark platform={platform.id} size={32} />}
+          onPress={() => router.push('/platform')}
+        />
+        <ListRow icon="power" title="Availability" subtitle={app.agentOnline ? 'Online — receiving orders' : 'Offline'} right={<Toggle value={app.agentOnline} onChange={(v) => app.update({ agentOnline: v })} label="Online" />} chevron={false} />
       </Group>
 
       <SectionHeader title="Language" />
       <LanguagePicker
         label="Preferred language"
-        value={language}
+        value={app.agentLanguage}
         onChange={(l) => {
-          app.update(role === 'customer' ? { customerLanguage: l } : { agentLanguage: l });
+          app.update({ agentLanguage: l });
           toast(`Language set to ${getLanguage(l).label}`, 'success');
         }}
       />
 
-      {role === 'agent' ? (
-        <>
-          <SectionHeader title="Voice guidance" />
-          <Group>
-            <ListRow icon="volume-2" title="Spoken guidance" subtitle="Read turns and doorstep clues aloud" right={<Toggle value={ap.voiceGuidance} onChange={(v) => app.update({ agentPrefs: { ...ap, voiceGuidance: v } })} label="Spoken guidance" />} chevron={false} />
-            <ListRow icon="headphones" title="Hands-free by default" subtitle="Start navigation in hands-free mode" right={<Toggle value={ap.handsFreeDefault} onChange={(v) => app.update({ agentPrefs: { ...ap, handsFreeDefault: v } })} label="Hands-free default" />} chevron={false} />
-            <View style={{ paddingVertical: spacing.sm, gap: spacing.xs }}>
-              <AppText variant="bodyMedium">Speech rate</AppText>
-              <Segmented
-                options={[
-                  { value: '0.8', label: 'Slow' },
-                  { value: '1', label: 'Normal' },
-                  { value: '1.2', label: 'Fast' },
-                ]}
-                value={String(ap.speechRate)}
-                onChange={(v) => app.update({ agentPrefs: { ...ap, speechRate: Number(v) } })}
-              />
-              <Button
-                title="Test voice"
-                icon="play"
-                size="sm"
-                variant="ghost"
-                full={false}
-                onPress={() => speak(language === 'hi' ? 'अगला मोड़: 200 मीटर में बाएँ मुड़िए।' : 'In 200 metres, turn left.', { language: language === 'hi' ? 'hi' : 'en', rate: ap.speechRate })}
-              />
-            </View>
-          </Group>
+      <SectionHeader title="Voice guidance" />
+      <Group>
+        <ListRow icon="volume-2" title="Spoken guidance" subtitle="Read turns and doorstep clues aloud" right={<Toggle value={ap.voiceGuidance} onChange={(v) => app.update({ agentPrefs: { ...ap, voiceGuidance: v } })} label="Spoken guidance" />} chevron={false} />
+        <ListRow icon="headphones" title="Hands-free by default" subtitle="Start navigation in hands-free mode" right={<Toggle value={ap.handsFreeDefault} onChange={(v) => app.update({ agentPrefs: { ...ap, handsFreeDefault: v } })} label="Hands-free default" />} chevron={false} />
+        <View style={{ paddingVertical: spacing.sm, gap: spacing.xs }}>
+          <AppText variant="bodyMedium">Speech rate</AppText>
+          <Segmented
+            options={[
+              { value: '0.8', label: 'Slow' },
+              { value: '1', label: 'Normal' },
+              { value: '1.2', label: 'Fast' },
+            ]}
+            value={String(ap.speechRate)}
+            onChange={(v) => app.update({ agentPrefs: { ...ap, speechRate: Number(v) } })}
+          />
+          <Button
+            title="Test voice"
+            icon="play"
+            size="sm"
+            variant="ghost"
+            full={false}
+            onPress={() => speak(app.agentLanguage === 'hi' ? 'अगला मोड़: 200 मीटर में बाएँ मुड़िए।' : 'In 200 metres, turn left.', { language: app.agentLanguage === 'hi' ? 'hi' : 'en', rate: ap.speechRate })}
+          />
+        </View>
+      </Group>
 
-          <SectionHeader title="Navigation preferences" />
-          <Group>
-            <ListRow icon="map-pin" title="Auto arrival mode" subtitle="Open arrival mode within 200 m" right={<Toggle value={ap.autoArrivalMode} onChange={(v) => app.update({ agentPrefs: { ...ap, autoArrivalMode: v } })} label="Auto arrival mode" />} chevron={false} />
-            <ListRow icon="eye" title="Read doorstep clues on arrival" right={<Toggle value={ap.readCluesAloud} onChange={(v) => app.update({ agentPrefs: { ...ap, readCluesAloud: v } })} label="Read clues" />} chevron={false} />
-            <View style={{ paddingVertical: spacing.sm, gap: spacing.xs }}>
-              <AppText variant="bodyMedium">Demo ride speed</AppText>
-              <AppText variant="caption" color="textSecondary">
-                Used only by the labelled ride simulation.
-              </AppText>
-              <Segmented
-                options={[
-                  { value: '18', label: '18 km/h' },
-                  { value: '28', label: '28 km/h' },
-                  { value: '60', label: 'Fast demo' },
-                ]}
-                value={String(ap.simulationSpeedKmh)}
-                onChange={(v) => app.update({ agentPrefs: { ...ap, simulationSpeedKmh: Number(v) } })}
-              />
-            </View>
-          </Group>
-        </>
-      ) : null}
+      <SectionHeader title="Navigation preferences" />
+      <Group>
+        <ListRow icon="map-pin" title="Auto arrival mode" subtitle="Open arrival mode within 200 m" right={<Toggle value={ap.autoArrivalMode} onChange={(v) => app.update({ agentPrefs: { ...ap, autoArrivalMode: v } })} label="Auto arrival mode" />} chevron={false} />
+        <ListRow icon="eye" title="Read doorstep clues on arrival" right={<Toggle value={ap.readCluesAloud} onChange={(v) => app.update({ agentPrefs: { ...ap, readCluesAloud: v } })} label="Read clues" />} chevron={false} />
+        <View style={{ paddingVertical: spacing.sm, gap: spacing.xs }}>
+          <AppText variant="bodyMedium">Demo ride speed</AppText>
+          <AppText variant="caption" color="textSecondary">
+            Used only by the labelled ride simulation.
+          </AppText>
+          <Segmented
+            options={[
+              { value: '18', label: '18 km/h' },
+              { value: '28', label: '28 km/h' },
+              { value: '60', label: 'Fast demo' },
+            ]}
+            value={String(ap.simulationSpeedKmh)}
+            onChange={(v) => app.update({ agentPrefs: { ...ap, simulationSpeedKmh: Number(v) } })}
+          />
+        </View>
+      </Group>
 
       <SectionHeader title="Permissions" />
       <Group>
