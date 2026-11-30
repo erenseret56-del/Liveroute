@@ -6,7 +6,7 @@ import type { z } from 'zod';
 
 import { env } from '../config/env.js';
 import { HttpError, notConfigured, upstream } from '../middleware/errors.js';
-import { CorrectionSchema, StructuredAddressSchema, type StructuredAddress } from './schemas.js';
+import { CorrectionSchema, MatchRankingSchema, StructuredAddressSchema, type StructuredAddress } from './schemas.js';
 
 const EXTRACTION_SYSTEM = `You convert spoken Indian delivery directions into structured JSON for a delivery rider.
 Input is a speech transcript in any Indian language or code-mixed speech (Hinglish, Tanglish, etc.).
@@ -104,4 +104,21 @@ export async function translateWithGemini(text: string, source: string, targetLa
     z.object({ text: z.string().min(1) }),
   );
   return r.text;
+}
+
+const MATCH_SYSTEM = `A delivery partner received a phone call from a customer giving spoken directions.
+You receive the structured directions extracted from the call ("spoken") and the partner's ACTIVE orders ("candidates"),
+each with its address, locality, landmarks and instructions the customer typed on the delivery platform, plus any
+learned address memory. Decide how likely each candidate is the caller.
+
+Return ONLY JSON: {"rankings": [{"orderId": string, "score": number, "explanation": string}]}
+- score is 0..1. Compare landmarks (synonyms count: "medical shop" ≈ "pharmacy" ≈ "chemist"; "mandir" ≈ "temple"),
+  gate/house colours, first turn direction, locality, building type (apartment vs house) and street names.
+- A contradiction (different gate colour, opposite first turn, different locality) must lower the score.
+- Missing information is NOT evidence; do not reward it.
+- explanation: one short sentence citing the specific matching or conflicting clues. Never invent facts.
+- Include every candidate exactly once.`;
+
+export async function rankCandidates(spoken: unknown, candidates: unknown[]) {
+  return generateJson(MATCH_SYSTEM, JSON.stringify({ spoken, candidates }), MatchRankingSchema);
 }
