@@ -55,57 +55,66 @@ cd backend && npm run typecheck
 
 ---
 
-## 2. API keys & configuration still required
+## 2. API keys & configuration
 
-All secrets go in **`backend/.env`**. The app holds no secret keys.
+All secrets go in **`backend/.env`** — none in the app.
 
 | Key | Enables | Without it |
 |---|---|---|
-| `SARVAM_API_KEY` | Speech-to-text (Saarika) for Indian languages; translation (Sarvam Translate) | Typed input, or the clearly labelled **demo transcript** |
-| `OPENAI_API_KEY` | Whisper speech-to-text (alternative to Sarvam) | — |
-| `GEMINI_API_KEY` (+ `GEMINI_MODEL`, default `gemini-2.5-flash`) | AI address extraction, AI correction merging, fallback translation | On-device rule parser (labelled “On-device parser”) |
-| `GOOGLE_MAPS_API_KEY` (server key) | Routes API (two-wheeler), Places API (New), Geocoding with **Address Descriptors** | OpenStreetMap: OSRM routing + Photon search (real data, public demo servers) |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Cloud data endpoints `/api/addresses`, `/api/deliveries`, corrections | Data stays on the device (AsyncStorage) |
+| `SARVAM_API_KEY` | Speech-to-text (Indian languages) and translation | Typed transcript, or a labelled **simulated call** |
+| `OPENAI_API_KEY` | Whisper speech-to-text (alternative) | — |
+| `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | AI extraction, AI ranking of customer matches (`/api/ai/match`), correction merging, fallback translation | On-device parser and on-device matching engine |
+| `GOOGLE_MAPS_API_KEY` | Routes API (two-wheeler), Places, Geocoding + Address Descriptors | OpenStreetMap: OSRM routing + Photon search |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Partner data endpoints (orders, calls, memory, corrections) | Data stays on the device |
 
-Mobile, optional, only for native **development builds**: `GOOGLE_MAPS_ANDROID_API_KEY` / `GOOGLE_MAPS_IOS_API_KEY`. Expo Go already includes map configuration.
+**Supabase:** run `supabase/migrations/20261129000000_liveroute_init.sql`. The backend forwards each partner’s JWT so **RLS** decides access: partners see only their own orders and calls, and only the address memory for doors they’re currently delivering to (or delivered to in the last 24 h). Memory changes only through `apply_memory_correction`, which checks the order belongs to the caller.
 
-**Supabase setup:** run `supabase/migrations/20261129000000_liveroute_init.sql` in the SQL editor, or `supabase db push`. The backend forwards each user’s JWT, so **RLS enforces access**. No service-role key is used for user data.
-
-**Model names change over time.** If Sarvam or Gemini rename a model, update `SARVAM_STT_MODEL`, `SARVAM_TRANSLATE_MODEL` or `GEMINI_MODEL`. No code change is needed.
+**Platform integrations:** LiveRoute cannot read Swiggy/Zomato orders without an authorised partner integration. Every platform currently uses the **demo adapter** (`mobile/src/services/platforms/adapter.ts`), clearly labelled in the UI. A real adapter implements the same `PlatformAdapter` interface.
 
 ---
 
-## 3. What is real and what is demo data
+## 3. Real vs demo
 
-The app never pretends. Every AI, speech or map result shows a **source badge**, for example *Gemini AI*, *Sarvam AI*, *On-device parser*, *OpenStreetMap* or **Demo data**.
+Every AI / speech / map result shows a **source badge** (Gemini, Sarvam, On-device parser, OpenStreetMap, **Demo**).
 
 | Feature | Real | Demo fallback (labelled) |
 |---|---|---|
-| Microphone recording, playback, pause/resume | ✅ expo-audio (pause/resume on iOS and Android) | — |
-| Speech-to-text | Sarvam / Whisper via backend | “Speech-to-text not configured” → type it, or use the **demo transcript** |
-| Address understanding | Gemini (validated JSON) | On-device rule parser covering Hinglish plus Telugu, Hindi, Kannada, Tamil, Malayalam, Bengali and Marathi keywords. It never invents missing details. |
-| Landmark matching | Google Places or Photon near the pin | Marked *unresolved* or *ambiguous*; the customer confirms on the map |
-| Routes | Google Routes / OSRM road geometry | If routing fails, no line is drawn. A guessed route is never shown. |
-| DIGIPIN | India Post’s official algorithm, checked against the published vectors (`4T396F42L7`) | — |
-| Translation | Sarvam / Gemini | Demo phrasebook only (Telugu ⇄ Hindi ⇄ Kannada ⇄ English) |
-| Text-to-speech | expo-speech (device voices) | — |
-| Agent position | Live GPS | **Demo ride**: a simulated rider moving along the real route |
-| Sample customers, orders and addresses | — | Badged **Demo**. Profile → Reset demo data restores them. |
+| Call capture | Phone microphone via expo-audio while the call is on speaker, behind a consent checklist | **Simulated calls** (sample conversations per platform) |
+| Speech-to-text | Sarvam / Whisper via backend | “Speech-to-text not configured” → type or use a simulated call. Live (streaming) transcription isn’t implemented; the transcript appears after capture stops. |
+| Address extraction | Gemini (validated JSON) | On-device multilingual parser: landmarks, streets, turns, gate/building/visual clues, floor. Never invents details. |
+| **Customer matching** | On-device engine + Gemini re-ranking when configured | On-device engine only |
+| Orders | — (needs platform authorisation) | Demo adapter orders for Swiggy, Zomato, Other |
+| Routes | Google Routes / OSRM road geometry | No line is drawn if routing fails |
+| DIGIPIN | India Post’s official algorithm (verified against published vectors) | — |
+| Rider position | Live GPS | **Demo ride** along the real route |
+
+### How matching works
+
+`mobile/src/services/matching/matchOrders.ts` scores each **active order on the selected platform** with independent, explainable signals:
+
+| Signal | Compares | Weight |
+|---|---|---|
+| Landmark | Spoken landmarks vs order landmarks, instructions, address and address memory (synonyms: medical ≈ pharmacy ≈ chemist, mandir ≈ temple…) | 0.32 |
+| Visual | Gate/house colour + object; a different colour is a **contradiction** | 0.22 |
+| Direction | First turn vs memory/instructions | 0.16 |
+| Locality | Locality words the caller used | 0.12 |
+| Building | Apartment vs house | 0.07 |
+| Street | Street names in the address | 0.06 |
+| Proximity | Distance from the partner (GPS) | 0.05 |
+
+A signal only counts when both sides have information — missing data is never agreement. Results flag **ambiguous** (top two within 0.10) and **low confidence** (best < 0.35). The partner must always select and confirm; LiveRoute never auto-picks.
 
 ---
 
-## 4. Hackathon demo scripts (single device)
+## 4. Demo script
 
-**Demo 1 — Voice → Route**
-Role: Customer → **Speak your address** → pick *Telugu* or *Hinglish* → record → *Confirm recording* → (demo transcript if STT isn’t configured) → **Understand my address** → review or edit landmark, steps, clues → **Confirm address** → drag the pin, see real landmark matches, route preview and DIGIPIN → **Confirm doorstep location** → *Place demo order*.
-
-**Demo 2 — Customer ⇄ Agent translation**
-Profile → **Translation console** (also on tracking and delivery screens). Customer Telugu, agent Hindi → tap a phrase, or speak or type → the original and the translation appear in separate, labelled blocks → 🔊 plays each one with device TTS.
-
-**Demo 3 — Learning from corrections**
-Profile → *Switch to delivery agent* → current delivery → **Navigate** → *Start ride* (expand the panel for *Skip to arrival zone*) → arrival mode → **Confirm delivery** → **Record feedback** → speak, or *Type instead* → *Insert demo sample* → review previous vs updated directions → **Save correction** → **See it as the customer**: the address now shows *Directions improved by delivery agents* and version 2.
-
-Hands-free assistant: in navigation, tap **“Agla turn kidhar hai?”** (or speak it when STT is configured). Answers come only from the route steps and the customer’s own directions, in the agent’s language.
+1. **Platform** — onboarding → select **Swiggy** (dashboard shows Swiggy orders).
+2. **Find customer** — Find Customer tab → toggle *Customer agreed to be recorded* → record (or tap *Simulated calls → Hinglish · medical shop, blue gate*) → **Find matching order**.
+3. **Match** — review extracted clues (editable; *Re-run matching* after edits) → ranked customers with match %, clues and explanation → select **Priya S. #48213** → **Confirm customer & navigate**.
+4. **Navigate** — *Start ride* → ask *“Agla turn kidhar hai?”* → *Skip to arrival zone* → arrival → **Confirm delivery**.
+5. **Teach** — *Record feedback* → *Type instead* → *Insert demo sample* → review previous vs updated → **Save correction** → *Open address memory* (version, history).
+6. **Memory in matching** — Find Customer → *Telugu · Shiv temple lane* → Ananya’s order matches via **address memory** even though the order itself has no landmark.
+7. **Switch platform** — Profile → Delivery platform → **Zomato**.
 
 ---
 
@@ -113,33 +122,33 @@ Hands-free assistant: in navigation, tap **“Agla turn kidhar hai?”** (or spe
 
 ```
 mobile/src
-├── app/                 Expo Router screens
-│   ├── index · onboarding · role · translate · settings/help
-│   ├── customer/(tabs)/ home · addresses · deliveries · profile
-│   ├── customer/        voice · understanding · map-confirm · address/[id] · track/[id]
-│   ├── agent/(tabs)/    dashboard · navigate · deliveries · profile
-│   └── agent/           delivery/[id] · navigate/[id] · arrival/[id] · correction/[id] · complete/[id]
+├── app/
+│   ├── index · onboarding · platform · match · corrections · translate · settings/help
+│   ├── (tabs)/          home · orders · find · history · profile
+│   ├── order/[id]  navigate/[id]  arrival/[id]  complete/[id]  correction/[id]
+│   └── memory/          index · [id]
 ├── components/          common (design system) · voice · maps (native + .web) · navigation · cards
-├── services/            ai · speech · maps · translation · digipin · assistant · storage · api
-├── contexts/            App (settings, service status) · Data (addresses, deliveries, corrections) · Draft · Toast
-├── hooks/               useVoiceRecorder · useCurrentLocation · useRoute · useRideTracker
-├── constants/ types/ utils/ data/demo.ts
+├── services/
+│   ├── platforms/       platform adapters (demo)
+│   ├── matching/        active-order matching engine (+ AI re-rank)
+│   ├── memory/          address keys, memory lookup, best directions per order
+│   ├── ai/ speech/ maps/ translation/ digipin/ assistant/ storage/ api/
+├── contexts/            App (partner settings, platform) · Data (orders, memory, corrections, calls) · Call · Toast
+└── hooks/ constants/ types/ utils/ data/demo.ts
 backend/src
-├── routes/ controllers/ (core, data) services/ (gemini, speech, translation, maps, schemas)
-└── middleware/ (errors, auth with Supabase JWT + RLS) config/
+├── routes/ · controllers/core.ts (speech, AI, match, translate, maps) · controllers/data.ts (Supabase)
+└── services/ (gemini, speech, translation, maps, schemas) · middleware/ (errors, auth) · config/
 ```
 
-**API:** `GET /api/health` · `POST /api/speech/transcribe` (multipart) · `POST /api/ai/extract` · `POST /api/ai/correction` · `POST /api/translate` · `POST /api/maps/{route,places,reverse}` · authenticated `GET/POST/DELETE /api/addresses`, `POST /api/addresses/:id/corrections`, `GET /api/deliveries`, `PATCH /api/deliveries/:id/status`.
-
-**Security:** keys stay server-side, zod validates every request, AI endpoints are rate-limited, upstream error details are never sent to clients, and Supabase RLS gives customers their own rows only. Agents see only addresses for deliveries assigned to them. Corrections go through a `SECURITY DEFINER` function that checks the assignment.
-
-**Design & motion:** ivory, navy, champagne and silver tokens in `constants/theme.ts`, set in Inter. Motion uses Reanimated: staggered fade-in on entry, the mic pulse, a waveform driven by real metering where available, typewriter transcription, step-by-step AI progress, progressive route drawing, a draggable navigation sheet, an animated tab indicator, a stroke-drawn success check, skeletons and button press feedback. Every animation respects the OS **reduced-motion** setting.
+**API:** `GET /api/health` · `POST /api/speech/transcribe` · `POST /api/ai/extract` · `POST /api/ai/match` · `POST /api/ai/correction` · `POST /api/translate` · `POST /api/maps/{route,places,reverse}` · authenticated: `GET /api/orders`, `PATCH /api/orders/:id/status`, `POST /api/orders/:id/confirm-call`, `POST /api/orders/:id/corrections`, `POST /api/calls`, `GET /api/memories`.
 
 ---
 
 ## 6. Known limitations
 
-- The mobile app stores data on-device for the single-device demo. The Supabase-backed endpoints are implemented, but the app has no sign-in screen yet, so it doesn’t call them.
-- Live **two-way call** translation is shown as a translated message console (STT → translate → TTS per turn), not a streaming phone call.
-- Public OSRM, Photon and OSM tile servers are for light use only. Set a Google key (or self-host) before real traffic.
-- Pause/resume recording isn’t available in web browsers.
+- **No platform access yet.** Orders come from the labelled demo adapter until an authorised Swiggy/Zomato integration exists.
+- **Call capture uses the microphone on speaker**, after the partner confirms consent. LiveRoute does not intercept or record calls by itself; iOS/Android don’t allow apps to tap another app’s call audio.
+- The app stores data on-device; the Supabase endpoints exist but the app has no partner sign-in yet, so it doesn’t call them.
+- Translation without a key covers only the demo phrasebook.
+- Public OSRM, Photon and OSM tile servers are for light use; use a Google key (or self-host) for real traffic.
+- Platform monograms are used instead of official logos (trademarks).
