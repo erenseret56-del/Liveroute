@@ -45,6 +45,7 @@
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -53,7 +54,10 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "check:digipin": "tsx scripts/check-digipin.ts",
+    "check:matching": "tsx scripts/check-matching.ts",
+    "typecheck": "tsc --noEmit"
   },
   "private": true
 }
