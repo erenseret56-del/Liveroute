@@ -43,7 +43,7 @@ export default function Splash() {
       <FadeIn delay={1200} duration={600} offset={0} style={styles.foot}>
         <View style={styles.rule} />
         <AppText variant="overline" color="textTertiary">
-          Voice-to-route delivery
+          For delivery partners
         </AppText>
       </FadeIn>
     </View>
