@@ -74,25 +74,21 @@ export function NavigationView({ deliveryId, embedded = false }: { deliveryId: s
   // Mark picked up when navigation starts from an assigned order.
   useEffect(() => {
     if (d && STATUS_ORDER.indexOf(d.status) < STATUS_ORDER.indexOf('picked_up')) {
-      data.setDeliveryStatus(d.id, 'picked_up');
+      data.setOrderStatus(d.id, 'picked_up');
       toast('Order marked as picked up', 'info');
     }
     return () => stopSpeaking();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deliveryId]);
 
-  // Sync position/ETA to the shared delivery record (throttled) so the customer can track.
+  // Sync position to the order record (throttled) for dashboards and history.
   useEffect(() => {
     if (!d || !ride.position || d.status === 'delivered') return;
     const now = Date.now();
     if (now - lastSync.current < 1500 && !ride.withinArrival) return;
     lastSync.current = now;
-    data.updateDelivery(d.id, {
-      agentPosition: ride.position,
-      remainingMeters: ride.remainingMeters,
-      etaMinutes: ride.remainingSeconds != null ? Math.ceil(ride.remainingSeconds / 60) : null,
-    });
-    if ((running || mode === 'gps') && STATUS_ORDER.indexOf(d.status) < STATUS_ORDER.indexOf('approaching')) data.setDeliveryStatus(d.id, 'approaching');
+    data.updateOrder(d.id, { agentPosition: ride.position, remainingMeters: ride.remainingMeters });
+    if ((running || mode === 'gps') && STATUS_ORDER.indexOf(d.status) < STATUS_ORDER.indexOf('en_route')) data.setOrderStatus(d.id, 'en_route');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ride.position, ride.remainingMeters]);
 
@@ -100,7 +96,7 @@ export function NavigationView({ deliveryId, embedded = false }: { deliveryId: s
   useEffect(() => {
     if (!d || !ride.withinArrival || arrivalOpened.current || d.status === 'delivered') return;
     arrivalOpened.current = true;
-    data.setDeliveryStatus(d.id, 'near');
+    data.setOrderStatus(d.id, 'arriving');
     if (prefs.voiceGuidance) {
       const clue = s?.gateDescription ?? s?.visualClues[0];
       speak(
@@ -110,7 +106,7 @@ export function NavigationView({ deliveryId, embedded = false }: { deliveryId: s
     }
     if (prefs.autoArrivalMode) {
       setRunning(false);
-      router.push(`/agent/arrival/${d.id}`);
+      router.push(`/arrival/${d.id}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ride.withinArrival]);
