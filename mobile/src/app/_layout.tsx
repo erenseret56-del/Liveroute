@@ -42,14 +42,22 @@ export default function RootLayout() {
                 >
                   <Stack.Screen name="index" options={{ animation: 'fade' }} />
                   <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
-                  <Stack.Screen name="role" options={{ animation: 'fade', gestureEnabled: false }} />
-                  <Stack.Screen name="customer" options={{ animation: 'fade' }} />
-                  <Stack.Screen name="agent" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="platform" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="match" options={{ animation: 'slide_from_right' }} />
+                  <Stack.Screen name="order/[id]" options={{ animation: 'slide_from_right' }} />
+                  <Stack.Screen name="navigate/[id]" options={{ animation: 'fade_from_bottom', gestureEnabled: false }} />
+                  <Stack.Screen name="arrival/[id]" options={{ animation: 'fade_from_bottom' }} />
+                  <Stack.Screen name="complete/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
+                  <Stack.Screen name="correction/[id]" options={{ animation: 'slide_from_right' }} />
+                  <Stack.Screen name="memory/index" options={{ animation: 'slide_from_right' }} />
+                  <Stack.Screen name="memory/[id]" options={{ animation: 'slide_from_right' }} />
+                  <Stack.Screen name="corrections" options={{ animation: 'slide_from_right' }} />
                   <Stack.Screen name="translate" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                   <Stack.Screen name="settings" options={{ animation: 'slide_from_right' }} />
                 </Stack>
               </ToastProvider>
-            </DraftProvider>
+            </CallProvider>
           </DataProvider>
         </AppProvider>
       </SafeAreaProvider>
