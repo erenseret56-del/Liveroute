@@ -39,8 +39,12 @@ export interface StructuredAddress {
   originalTranscript: string;
   language: string;
   landmarks: string[];
+  /** Street / road names mentioned ("11th Main", "Temple Street"). */
+  streets: string[];
   directions: DirectionStep[];
   visualClues: string[];
+  /** What the destination building is ("Apartment with blue gate"). */
+  buildingDescription: string | null;
   houseNumber: string | null;
   floor: string | null;
   gateDescription: string | null;
