@@ -343,7 +343,7 @@ export function NavigationView({ deliveryId, embedded = false }: { deliveryId: s
               </AppText>
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 <SourceBadge source={s.source} />
-                {address.version > 1 ? <Tag label="Agent-updated" tone="success" icon="refresh-cw" /> : null}
+                <Tag label={{ call: 'From call', memory: 'Memory', platform: 'Platform notes' }[directions.origin]} tone={directions.origin === 'platform' ? 'neutral' : 'success'} icon={directions.origin === 'call' ? 'phone' : directions.origin === 'memory' ? 'bookmark' : 'file-text'} />
               </View>
             </View>
             {s.landmarks[0] ? (
