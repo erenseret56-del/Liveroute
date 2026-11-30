@@ -10,7 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '@/constants/theme';
 import { AppProvider } from '@/contexts/AppContext';
 import { DataProvider } from '@/contexts/DataContext';
-import { DraftProvider } from '@/contexts/DraftContext';
+import { CallProvider } from '@/contexts/CallContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -29,7 +29,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <AppProvider>
           <DataProvider>
-            <DraftProvider>
+            <CallProvider>
               <ToastProvider>
                 <StatusBar style="dark" />
                 <Stack
