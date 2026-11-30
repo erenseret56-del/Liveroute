@@ -384,10 +384,10 @@ export function NavigationView({ deliveryId, embedded = false }: { deliveryId: s
               <AppText variant="overline" color="textSecondary">
                 Address
               </AppText>
-              <AppText variant="bodyMedium">{address.areaLine}</AppText>
+              <AppText variant="bodyMedium">{d.addressText}</AppText>
               <AppText variant="caption" color="textSecondary">
                 Floor {s.floor ?? '—'} · House {s.houseNumber ?? '—'}
-                {address.digipin ? ` · DIGIPIN ${address.digipin}` : ''}
+                {memory?.digipin ? ` · DIGIPIN ${memory.digipin}` : ''}
               </AppText>
             </View>
 
@@ -420,10 +420,10 @@ export function NavigationView({ deliveryId, embedded = false }: { deliveryId: s
             </View>
 
             <View style={{ flexDirection: 'row', gap: spacing.xs }}>
-              <Button title="Arrival mode" icon="map-pin" variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/agent/arrival/${d.id}`)} />
-              <Button title="Call" icon="phone" variant="secondary" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${d.customerPhone.replace(/\s/g, '')}`)} />
+              <Button title="Arrival mode" icon="map-pin" variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/arrival/${d.id}`)} />
+              <Button title="Call assistant" icon="phone-call" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/find')} />
             </View>
-            <Button title="Delivery details" icon="file-text" variant="ghost" onPress={() => router.push(`/agent/delivery/${d.id}`)} />
+            <Button title="Order details" icon="file-text" variant="ghost" onPress={() => router.push(`/order/${d.id}`)} />
           </View>
         </ScrollView>
       </Animated.View>
