@@ -236,6 +236,28 @@ function directionInstruction(m: Maneuver, ordinal: string | null, distance: str
   }
 }
 
+const ORDINAL_ROAD = /\b(\d{1,3}(?:st|nd|rd|th)?\s+(?:main|cross|a main|a cross|b main|b cross))(\s+road)?\b/g;
+const NAMED_ROAD = /\b([a-z]{3,}(?:\s[a-z]{3,})?)\s(road|street|marg|lane)\b/g;
+const NOT_STREET_START = new Set([...STOPWORDS, 'galli', 'gali', 'main', 'cross', 'left', 'right', 'seedha', 'straight', 'u-turn', 'same', 'this', 'that', 'wali', 'wala', 'first', 'second', 'third', 'next', 'last']);
+
+/** Street and road names: "11th Main Road", "4th Cross", "Temple Street". */
+function extractStreets(text: string): string[] {
+  const lower = text.toLowerCase();
+  const out: string[] = [];
+  for (const m of lower.matchAll(ORDINAL_ROAD)) out.push(titleCase(`${m[1]}${m[2] ?? ''}`.trim()));
+  for (const m of lower.matchAll(NAMED_ROAD)) {
+    const words = m[1].split(' ').filter((w) => !NOT_STREET_START.has(w));
+    if (!words.length || words.some((w) => /^\d/.test(w))) continue;
+    out.push(titleCase(`${words.join(' ')} ${m[2]}`));
+  }
+  return [...new Set(out)];
+}
+
+function buildingType(original: string, lower: string): string | null {
+  for (const [w, label] of Object.entries(BUILDING_TYPES)) if (findWord(isLatin(w) ? lower : original, [w])) return label;
+  return null;
+}
+
 export function parseAddressLocally(transcript: string, language: string): StructuredAddress {
   const text = transcript.trim();
   const segments = text
