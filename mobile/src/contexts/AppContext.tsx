@@ -1,18 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { DEMO_AGENT, DEMO_CUSTOMER } from '@/data/demo';
+import { DEMO_AGENT } from '@/data/demo';
 import { getServiceStatus } from '@/services/api/client';
 import { OFFLINE_STATUS, type ServiceStatus } from '@/services/config';
 import { setMapsBackend } from '@/services/maps/maps';
 import { loadJson, saveJson, STORAGE_KEYS } from '@/services/storage/storage';
-import type { AgentPrefs, LanguageCode, NotificationPrefs, PrivacyPrefs, Role, UserProfile } from '@/types';
+import type { AgentPrefs, LanguageCode, NotificationPrefs, PlatformId, PrivacyPrefs, UserProfile } from '@/types';
 
+/** Settings for the single primary user: the delivery partner. */
 export interface AppSettings {
   onboarded: boolean;
-  role: Role | null;
-  customerProfile: UserProfile;
+  platform: PlatformId | null;
   agentProfile: UserProfile;
-  customerLanguage: LanguageCode;
   agentLanguage: LanguageCode;
   notifications: NotificationPrefs;
   privacy: PrivacyPrefs;
@@ -22,13 +21,11 @@ export interface AppSettings {
 
 const DEFAULTS: AppSettings = {
   onboarded: false,
-  role: null,
-  customerProfile: DEMO_CUSTOMER,
+  platform: null,
   agentProfile: DEMO_AGENT,
-  customerLanguage: 'te',
   agentLanguage: 'hi',
-  notifications: { deliveryUpdates: true, arrivalAlerts: true, promotions: false },
-  privacy: { shareLiveLocationOnArrival: false, keepVoiceRecordings: false, allowCorrectionsFromAgents: true },
+  notifications: { orderUpdates: true, arrivalAlerts: true, promotions: false },
+  privacy: { keepVoiceRecordings: false, consentReminder: true, shareAddressMemory: true },
   agentPrefs: {
     voiceGuidance: true,
     speechRate: 1,
