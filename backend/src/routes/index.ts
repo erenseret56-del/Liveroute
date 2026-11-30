@@ -2,8 +2,8 @@ import { Router, type RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import multer from 'multer';
 
-import { aiCorrection, aiExtract, health, mapsPlaces, mapsReverse, mapsRoute, speechTranscribe, translateText } from '../controllers/core.js';
-import { addCorrection, deleteAddress, listAddresses, listDeliveries, updateDeliveryStatus, upsertAddress } from '../controllers/data.js';
+import { aiCorrection, aiExtract, aiMatch, health, mapsPlaces, mapsReverse, mapsRoute, speechTranscribe, translateText } from '../controllers/core.js';
+import { addCorrection, confirmCallMatch, listMemories, listOrders, saveCall, updateOrderStatus } from '../controllers/data.js';
 import { requireUser, type AuthedRequest } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/errors.js';
 
@@ -26,15 +26,16 @@ router.get('/health', health);
 router.post('/speech/transcribe', aiLimiter, upload.single('file'), asyncHandler(speechTranscribe));
 router.post('/ai/extract', aiLimiter, asyncHandler(aiExtract));
 router.post('/ai/correction', aiLimiter, asyncHandler(aiCorrection));
+router.post('/ai/match', aiLimiter, asyncHandler(aiMatch));
 router.post('/translate', aiLimiter, asyncHandler(translateText));
 
 router.post('/maps/route', mapsLimiter, asyncHandler(mapsRoute));
 router.post('/maps/places', mapsLimiter, asyncHandler(mapsPlaces));
 router.post('/maps/reverse', mapsLimiter, asyncHandler(mapsReverse));
 
-router.get('/addresses', requireUser, authed(listAddresses));
-router.post('/addresses', requireUser, authed(upsertAddress));
-router.delete('/addresses/:id', requireUser, authed(deleteAddress));
-router.post('/addresses/:id/corrections', requireUser, authed(addCorrection));
-router.get('/deliveries', requireUser, authed(listDeliveries));
-router.patch('/deliveries/:id/status', requireUser, authed(updateDeliveryStatus));
+router.get('/orders', requireUser, authed(listOrders));
+router.patch('/orders/:id/status', requireUser, authed(updateOrderStatus));
+router.post('/orders/:id/confirm-call', requireUser, authed(confirmCallMatch));
+router.post('/orders/:id/corrections', requireUser, authed(addCorrection));
+router.post('/calls', requireUser, authed(saveCall));
+router.get('/memories', requireUser, authed(listMemories));
