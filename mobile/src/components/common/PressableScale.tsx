@@ -15,7 +15,9 @@ export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
 export function PressableScale({ style, scaleTo = 0.975, haptic = false, onPressIn, onPressOut, onPress, disabled, ...rest }: PressableScaleProps) {
   const reduced = useReducedMotion();
   const s = useSharedValue(1);
-  const animated = useAnimatedStyle(() => ({ transform: [{ scale: s.value }], opacity: 0.85 + 0.15 * ((s.value - scaleTo) / (1 - scaleTo || 1)) }));
+  // Disabled dimming lives inside the animated style; a plain style opacity would be overridden by it.
+  const dim = disabled ? 0.45 : 1;
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: s.value }], opacity: dim * (0.85 + 0.15 * ((s.value - scaleTo) / (1 - scaleTo || 1))) }));
   return (
     <AnimatedPressable
       {...rest}
@@ -33,7 +35,7 @@ export function PressableScale({ style, scaleTo = 0.975, haptic = false, onPress
         if (haptic && Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
         onPress?.(e);
       }}
-      style={[style, animated, disabled && { opacity: 0.45 }]}
+      style={[style, animated]}
     />
   );
 }
