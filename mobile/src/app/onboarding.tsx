@@ -13,9 +13,9 @@ import { colors, MAX_CONTENT_WIDTH, spacing } from '@/constants/theme';
 import { useApp } from '@/contexts/AppContext';
 
 const PAGES = [
-  { title: 'Your address.\nYour voice.', body: 'Speak naturally instead of typing complicated addresses — in Hinglish, Telugu, Kannada, Tamil and more.', Art: VoiceIllustration },
-  { title: 'Every landmark\nmatters.', body: 'Our AI understands local landmarks, directions and visual clues — “Shiv mandir wali galli, neeli gate”.', Art: LandmarkIllustration },
-  { title: 'Deliveries without\nconfusion.', body: 'Connect customers and delivery agents through intelligent, hands-free navigation that learns every doorstep.', Art: ConnectIllustration },
+  { title: 'Every call,\nunderstood.', body: 'Put the customer on speaker. LiveRoute turns their directions — Hinglish, Telugu, Kannada, Tamil and more — into clear steps.', Art: VoiceIllustration },
+  { title: 'The right order,\ninstantly.', body: 'Spoken landmarks, turns and gate colours are matched against your active orders on Swiggy, Zomato and other platforms.', Art: LandmarkIllustration },
+  { title: 'Every doorstep,\nremembered.', body: 'Navigate hands-free, then say what was different. Your voice note guides the next partner to the same door.', Art: ConnectIllustration },
 ];
 
 function Dot({ i, x, width }: { i: number; x: SharedValue<number>; width: number }) {
