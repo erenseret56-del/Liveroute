@@ -1,25 +1,28 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { DirectionsList, MANEUVER_ICON } from '@/components/cards/AddressCards';
+import { MANEUVER_ICON } from '@/components/cards/AddressCards';
 import { EditListSheet, EditStepSheet, EditTextSheet } from '@/components/cards/EditSheets';
+import { MatchCard } from '@/components/cards/OrderCards';
 import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Icon, type IconName } from '@/components/common/Icon';
-import { Segmented, TextField } from '@/components/common/Inputs';
 import { FadeIn, Header, Screen, SectionHeader } from '@/components/common/Layout';
 import { PressableScale } from '@/components/common/PressableScale';
 import { Card, EmptyState, Notice, ProgressBar, SourceBadge, Tag } from '@/components/common/Surfaces';
 import { colors, radius, spacing } from '@/constants/theme';
 import { getLanguage } from '@/constants/languages';
-import { useDraft } from '@/contexts/DraftContext';
-import { parseAddressLocally } from '@/services/ai/localParser';
-import type { AddressKind, DirectionStep, StructuredAddress } from '@/types';
+import { useApp } from '@/contexts/AppContext';
+import { useCall } from '@/contexts/CallContext';
+import { useData } from '@/contexts/DataContext';
+import { useToast } from '@/contexts/ToastContext';
+import { matchOrders } from '@/services/matching/matchOrders';
+import type { DirectionStep, StructuredAddress } from '@/types';
 
 function Field({ icon, label, value, onEdit, placeholder }: { icon: IconName; label: string; value: string | null; onEdit: () => void; placeholder: string }) {
   return (
-    <PressableScale onPress={onEdit} style={styles.field} accessibilityLabel={`${label}: ${value ?? 'not provided'}. Edit`} scaleTo={0.99}>
+    <PressableScale onPress={onEdit} style={styles.field} accessibilityLabel={`${label}: ${value ?? 'not mentioned'}. Edit`} scaleTo={0.99}>
       <Icon name={icon} size={16} color="blue" />
       <View style={{ flex: 1 }}>
         <AppText variant="caption" color="textSecondary">
@@ -36,146 +39,112 @@ function Field({ icon, label, value, onEdit, placeholder }: { icon: IconName; la
 
 type SheetState =
   | { kind: 'landmarks' }
+  | { kind: 'streets' }
   | { kind: 'clues' }
   | { kind: 'step'; index: number | null }
-  | { kind: 'text'; field: 'houseNumber' | 'floor' | 'gateDescription' | 'additional' }
+  | { kind: 'text'; field: 'buildingDescription' | 'floor' | 'gateDescription' | 'additionalInstructions' }
   | null;
 
-export default function Understanding() {
-  const { draft, patch } = useDraft();
+/** Review what the customer said, then pick which active order they are. */
+export default function Match() {
+  const app = useApp();
+  const data = useData();
+  const toast = useToast();
+  const { call, patch } = useCall();
   const [sheet, setSheet] = useState<SheetState>(null);
-  const s = draft.structured;
+  const [selected, setSelected] = useState<string | null>(null);
+  const [rematching, setRematching] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const s = call.structured;
+  const m = call.match;
 
-  if (!s) {
+  if (!s || !m) {
     return (
       <Screen>
-        <Header title="Address details" />
-        <EmptyState icon="mic" title="No address captured yet" body="Record or type your directions first." action={<Button title="Speak your address" full={false} onPress={() => router.replace('/customer/voice')} />} />
+        <Header title="Match customer" />
+        <EmptyState icon="phone-call" title="No call captured yet" body="Capture the customer’s directions first." action={<Button title="Open call assistant" full={false} onPress={() => router.replace('/find')} />} />
       </Screen>
     );
   }
 
-  const set = (p: Partial<StructuredAddress>) => patch({ structured: { ...s, ...p } });
+  const set = (p: Partial<StructuredAddress>) => {
+    patch({ structured: { ...s, ...p } });
+    setDirty(true);
+  };
   const renumber = (steps: DirectionStep[]) => steps.map((d, i) => ({ ...d, step: i + 1 }));
-  const conf = Math.round(s.confidence * 100);
 
-  const addExtraDirections = (text: string) => {
-    // Parse the added sentence with the same engine and merge its pieces in.
-    const extra = parseAddressLocally(text, s.language);
-    set({
-      directions: renumber([...s.directions.filter((d) => d.maneuver !== 'arrive'), ...extra.directions, ...s.directions.filter((d) => d.maneuver === 'arrive')]),
-      visualClues: [...s.visualClues, ...extra.visualClues.filter((c) => !s.visualClues.includes(c))],
-      landmarks: [...s.landmarks, ...extra.landmarks.filter((l) => !s.landmarks.includes(l))],
-      floor: s.floor ?? extra.floor,
-      houseNumber: s.houseNumber ?? extra.houseNumber,
-      gateDescription: s.gateDescription ?? extra.gateDescription,
-      additionalInstructions: [s.additionalInstructions, extra.directions.length || extra.visualClues.length ? '' : text].filter(Boolean).join('. '),
-      clarificationNeeded: s.clarificationNeeded.filter((q) => {
-        if (/landmark/i.test(q)) return !(extra.landmarks.length || s.landmarks.length);
-        if (/turn/i.test(q)) return !extra.directions.length;
-        if (/gate|door|house number/i.test(q)) return !(extra.visualClues.length || extra.houseNumber);
-        return true;
-      }),
-    });
+  const rematch = async () => {
+    setRematching(true);
+    const result = await matchOrders(s, data.activeOrders(app.platform), data.memories, null, !!app.services.ai);
+    patch({ match: result });
+    setSelected(null);
+    setDirty(false);
+    setRematching(false);
+    toast('Matching updated with your edits', 'success');
+  };
+
+  const confirm = () => {
+    if (!selected || !call.callId) return;
+    data.confirmMatch(call.callId, selected, s);
+    const order = data.getOrder(selected);
+    toast(`Customer confirmed: ${order?.orderCode ?? ''}`, 'success');
+    router.replace(`/navigate/${selected}`);
   };
 
   const textSheet = sheet?.kind === 'text' ? sheet.field : null;
+  const top = m.candidates[0];
 
   return (
     <Screen
       footer={
         <View style={{ gap: spacing.xs }}>
-          <Button title="Confirm address" iconRight="arrow-right" onPress={() => router.push('/customer/map-confirm')} />
-          <View style={{ flexDirection: 'row', gap: spacing.xs }}>
-            <Button title="Re-record" icon="mic" variant="secondary" size="sm" style={{ flex: 1 }} onPress={() => router.back()} />
-            <Button title="Add directions" icon="plus" variant="secondary" size="sm" style={{ flex: 1 }} onPress={() => setSheet({ kind: 'text', field: 'additional' })} />
-          </View>
+          <Button title={selected ? 'Confirm customer & navigate' : 'Select the customer to continue'} icon="navigation" onPress={confirm} disabled={!selected || dirty} />
+          <Button title="None of these — capture again" variant="ghost" icon="rotate-ccw" onPress={() => router.back()} />
         </View>
       }
     >
-      <Header overline="Address understanding" title="Here’s what we understood" subtitle="Tap any detail to correct it. The delivery agent sees exactly this." />
+      <Header overline="Customer matching" title="Who is calling?" subtitle="Compare the clues, then confirm the right order. LiveRoute never picks for you." />
 
       <FadeIn>
         <Card style={{ gap: spacing.sm }}>
           <View style={styles.between}>
             <SourceBadge source={s.source} />
             <AppText variant="caption" color="textSecondary">
-              {getLanguage(s.language).label} · confidence {conf}%
+              {getLanguage(s.language).label} · understanding {Math.round(s.confidence * 100)}%
             </AppText>
           </View>
-          <ProgressBar progress={s.confidence} tone={conf >= 70 ? 'success' : 'champagne'} />
+          <ProgressBar progress={s.confidence} tone={s.confidence >= 0.7 ? 'success' : 'champagne'} />
           <AppText variant="callout" color="textSecondary" style={{ fontStyle: 'italic' }}>
             “{s.originalTranscript}”
           </AppText>
         </Card>
       </FadeIn>
 
-      {draft.extractionFallback ? (
-        <FadeIn index={1} style={{ marginTop: spacing.sm }}>
-          <Notice tone="warning" title="AI service unavailable — used on-device parser" body={draft.extractionFallback} />
-        </FadeIn>
+      {call.extractionFallback ? (
+        <Notice tone="warning" title="AI unavailable — used on-device parser" body={call.extractionFallback} style={{ marginTop: spacing.sm }} />
       ) : null}
 
-      {s.clarificationNeeded.length ? (
-        <FadeIn index={1} style={{ marginTop: spacing.sm }}>
-          <Notice
-            tone="info"
-            icon="help-circle"
-            title="A few details would help the agent"
-            body={s.clarificationNeeded.map((q) => `• ${q}`).join('\n')}
-            action={<Button title="Answer by adding directions" size="sm" variant="secondary" full={false} onPress={() => setSheet({ kind: 'text', field: 'additional' })} />}
-          />
-        </FadeIn>
-      ) : null}
-
-      <FadeIn index={2}>
-        <SectionHeader title="Save as" />
-        <Segmented<AddressKind>
-          options={[
-            { value: 'home', label: 'Home' },
-            { value: 'work', label: 'Work' },
-            { value: 'other', label: 'Other' },
-          ]}
-          value={draft.kind}
-          onChange={(k) => patch({ kind: k, label: k === 'other' ? (draft.label === 'Home' || draft.label === 'Work' ? 'Other' : draft.label) : k === 'home' ? 'Home' : 'Work' })}
-        />
-        {draft.kind === 'other' ? (
-          <TextField containerStyle={{ marginTop: spacing.sm }} label="Custom label" value={draft.label} onChangeText={(t) => patch({ label: t })} placeholder="e.g. Parents’ home" />
-        ) : null}
-      </FadeIn>
-
-      <FadeIn index={3}>
-        <SectionHeader title="Landmark" action="Edit" onAction={() => setSheet({ kind: 'landmarks' })} />
-        <Card style={{ gap: spacing.xs }}>
-          {s.landmarks.length ? (
-            s.landmarks.map((l) => (
-              <View key={l} style={[styles.between, { justifyContent: 'flex-start', gap: spacing.sm }]}>
-                <Icon name="star" size={16} color="champagne" />
-                <AppText variant="subtitle">{l}</AppText>
-              </View>
-            ))
-          ) : (
-            <AppText variant="callout" color="textTertiary">
-              No landmark detected — add one so the agent can find your street.
-            </AppText>
-          )}
-        </Card>
-      </FadeIn>
-
-      <FadeIn index={4}>
-        <SectionHeader title="Direction sequence" action="Add step" onAction={() => setSheet({ kind: 'step', index: null })} />
-        {s.directions.length ? (
-          <View style={{ gap: 8 }}>
-            {s.directions.map((d, i) => (
+      <FadeIn index={1}>
+        <SectionHeader title="What the customer said" />
+        <View style={{ gap: 8 }}>
+          <Field icon="star" label="Landmarks" value={s.landmarks.join(', ') || null} placeholder="None detected — tap to add" onEdit={() => setSheet({ kind: 'landmarks' })} />
+          <Field icon="git-commit" label="Streets" value={s.streets.join(', ') || null} placeholder="None mentioned" onEdit={() => setSheet({ kind: 'streets' })} />
+          <Field icon="eye" label="Visual clues" value={s.visualClues.join(', ') || null} placeholder="None mentioned" onEdit={() => setSheet({ kind: 'clues' })} />
+          <Field icon="home" label="Building" value={s.buildingDescription} placeholder="Not mentioned" onEdit={() => setSheet({ kind: 'text', field: 'buildingDescription' })} />
+          <Field icon="log-in" label="Gate" value={s.gateDescription} placeholder="Not mentioned" onEdit={() => setSheet({ kind: 'text', field: 'gateDescription' })} />
+          <Field icon="layers" label="Floor" value={s.floor} placeholder="Not mentioned" onEdit={() => setSheet({ kind: 'text', field: 'floor' })} />
+          <Field icon="file-text" label="Other instructions" value={s.additionalInstructions || null} placeholder="None" onEdit={() => setSheet({ kind: 'text', field: 'additionalInstructions' })} />
+        </View>
+        <SectionHeader title="Directions" action="Add step" onAction={() => setSheet({ kind: 'step', index: null })} />
+        <View style={{ gap: 8 }}>
+          {s.directions.length ? (
+            s.directions.map((d, i) => (
               <PressableScale key={`${d.step}-${d.instruction}`} onPress={() => setSheet({ kind: 'step', index: i })} accessibilityLabel={`Step ${d.step}: ${d.instruction}. Edit`} scaleTo={0.99}>
                 <View style={styles.step}>
                   <View style={styles.stepIcon}>
                     <Icon name={MANEUVER_ICON[d.maneuver ?? 'other']} size={15} color="navy" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <AppText variant="caption" color="textSecondary">
-                      Direction {d.step}
-                    </AppText>
                     <AppText variant="bodyMedium">{d.instruction}</AppText>
                     {d.original ? (
                       <AppText variant="caption" color="textTertiary">
@@ -186,49 +155,51 @@ export default function Understanding() {
                   <Icon name="edit-2" size={14} color="textTertiary" />
                 </View>
               </PressableScale>
-            ))}
-          </View>
-        ) : (
-          <Card>
-            <DirectionsList steps={[]} />
-          </Card>
-        )}
-      </FadeIn>
-
-      <FadeIn index={5}>
-        <SectionHeader title="Visual clues" action="Edit" onAction={() => setSheet({ kind: 'clues' })} />
-        <Card>
-          {s.visualClues.length ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {s.visualClues.map((c) => (
-                <Tag key={c} label={c} tone="champagne" icon="eye" />
-              ))}
-            </View>
+            ))
           ) : (
             <AppText variant="callout" color="textTertiary">
-              No visual clues — a gate colour or shop name helps a lot.
+              No turns detected.
             </AppText>
           )}
-        </Card>
+        </View>
+        {dirty ? (
+          <Button title="Re-run matching with my edits" icon="refresh-cw" variant="soft" style={{ marginTop: spacing.md }} loading={rematching} onPress={rematch} />
+        ) : null}
       </FadeIn>
 
-      <FadeIn index={6}>
-        <SectionHeader title="Building & doorstep" />
-        <View style={{ gap: 8 }}>
-          <Field icon="home" label="House / building number" value={s.houseNumber} placeholder="Not mentioned" onEdit={() => setSheet({ kind: 'text', field: 'houseNumber' })} />
-          <Field icon="layers" label="Floor" value={s.floor} placeholder="Not mentioned" onEdit={() => setSheet({ kind: 'text', field: 'floor' })} />
-          <Field icon="log-in" label="Gate" value={s.gateDescription} placeholder="Not mentioned" onEdit={() => setSheet({ kind: 'text', field: 'gateDescription' })} />
-          <Field icon="file-text" label="Additional delivery instructions" value={s.additionalInstructions || null} placeholder="None" onEdit={() => setSheet({ kind: 'text', field: 'additional' })} />
+      <FadeIn index={2}>
+        <SectionHeader title={`Ranked customers · ${m.candidates.length} active order${m.candidates.length === 1 ? '' : 's'}`} />
+        {m.lowConfidence ? (
+          <Notice tone="warning" icon="alert-triangle" title="No confident match" body="The clues don’t clearly fit any active order. Ask the customer for their order number or a nearby landmark before confirming." style={{ marginBottom: spacing.sm }} />
+        ) : m.ambiguous ? (
+          <Notice tone="warning" icon="help-circle" title="Several orders fit" body="The top candidates score closely. Confirm with the customer (e.g. last digits of the order ID or the gate colour) before choosing." style={{ marginBottom: spacing.sm }} />
+        ) : top ? (
+          <Notice tone="success" icon="check-circle" title="Likely match found" body="Check the matching clues, then confirm." style={{ marginBottom: spacing.sm }} />
+        ) : null}
+        {m.fallbackReason ? <Notice tone="neutral" title="AI ranking unavailable" body={`Ranked on-device. ${m.fallbackReason}`} style={{ marginBottom: spacing.sm }} /> : null}
+        {dirty ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: spacing.sm }}>
+            {rematching ? <ActivityIndicator color={colors.navy} size="small" /> : <Icon name="info" size={14} color="textSecondary" />}
+            <AppText variant="caption" color="textSecondary">
+              You edited the clues — re-run matching before confirming.
+            </AppText>
+          </View>
+        ) : null}
+        <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
+          {m.candidates.map((c, i) => {
+            const order = data.getOrder(c.orderId);
+            if (!order) return null;
+            return <MatchCard key={c.orderId} rank={i + 1} candidate={c} order={order} selected={selected === c.orderId} onSelect={() => setSelected(c.orderId)} />;
+          })}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.md }}>
-          <Icon name="info" size={14} color="textTertiary" />
-          <AppText variant="caption" color="textSecondary" style={{ flex: 1 }}>
-            LiveRoute never invents missing details — empty fields stay empty until you fill them.
-          </AppText>
+        {!m.candidates.length ? <EmptyState icon="package" title="No active orders" body="There is nothing to match against on this platform." /> : null}
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: spacing.md, flexWrap: 'wrap' }}>
+          <Tag label={`Ranking: ${m.source === 'gemini' ? 'Gemini + on-device' : 'on-device'}`} tone="neutral" icon="cpu" />
         </View>
       </FadeIn>
 
-      <EditListSheet visible={sheet?.kind === 'landmarks'} onClose={() => setSheet(null)} title="Landmarks" items={s.landmarks} placeholder="e.g. Shiv Mandir" onSave={(landmarks) => set({ landmarks })} />
+      <EditListSheet visible={sheet?.kind === 'landmarks'} onClose={() => setSheet(null)} title="Landmarks" items={s.landmarks} placeholder="e.g. Medical shop" onSave={(landmarks) => set({ landmarks })} />
+      <EditListSheet visible={sheet?.kind === 'streets'} onClose={() => setSheet(null)} title="Streets" items={s.streets} placeholder="e.g. 11th Main" onSave={(streets) => set({ streets })} />
       <EditListSheet visible={sheet?.kind === 'clues'} onClose={() => setSheet(null)} title="Visual clues" items={s.visualClues} placeholder="e.g. Blue gate" onSave={(visualClues) => set({ visualClues })} />
       <EditStepSheet
         visible={sheet?.kind === 'step'}
@@ -244,16 +215,12 @@ export default function Understanding() {
       <EditTextSheet
         visible={!!textSheet}
         onClose={() => setSheet(null)}
-        title={
-          textSheet === 'houseNumber' ? 'House / building number' : textSheet === 'floor' ? 'Floor' : textSheet === 'gateDescription' ? 'Gate details' : 'Add directions or instructions'
-        }
-        value={textSheet === 'houseNumber' ? s.houseNumber ?? '' : textSheet === 'floor' ? s.floor ?? '' : textSheet === 'gateDescription' ? s.gateDescription ?? '' : ''}
-        placeholder={textSheet === 'additional' ? 'e.g. Second right after the bakery, ring the bell twice' : ''}
-        multiline={textSheet === 'additional'}
-        validate={textSheet === 'additional' ? (v) => (v.trim().length < 3 ? 'Type a few words.' : null) : undefined}
+        title={textSheet === 'buildingDescription' ? 'Building' : textSheet === 'floor' ? 'Floor' : textSheet === 'gateDescription' ? 'Gate' : 'Other instructions'}
+        value={textSheet ? ((s[textSheet] as string | null) ?? '') : ''}
+        multiline={textSheet === 'additionalInstructions'}
         onSave={(v) => {
-          if (textSheet === 'additional') addExtraDirections(v);
-          else if (textSheet) set({ [textSheet]: v || null } as Partial<StructuredAddress>);
+          if (!textSheet) return;
+          set({ [textSheet]: textSheet === 'additionalInstructions' ? v : v || null } as Partial<StructuredAddress>);
         }}
       />
     </Screen>
