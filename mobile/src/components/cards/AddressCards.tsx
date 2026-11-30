@@ -134,85 +134,27 @@ export function DigipinCard({ code, error, accuracy, verified, onSave }: { code:
         </AppText>
       )}
       <AppText variant="caption" color="textSecondary">
-        {verified ? 'Generated from your confirmed doorstep pin. ' : 'Generated from an unconfirmed pin. '}
+        {verified ? 'Generated from the confirmed drop location. ' : 'Generated from the platform’s drop pin, not yet confirmed at the door. '}
         DIGIPIN is computed from GPS coordinates with India Post’s official algorithm, so it is only as precise as the location fix
-        {accuracy != null ? ` (current accuracy ±${Math.round(accuracy)} m)` : ''}. Adjust the pin to your exact gate for best results.
+        {accuracy != null ? ` (current accuracy ±${Math.round(accuracy)} m)` : ''}. Treat it as the drop area, and confirm the exact door with the doorstep clues.
       </AppText>
       {onSave && code ? <Button title="Save DIGIPIN with address" variant="secondary" size="sm" icon="save" onPress={onSave} /> : null}
     </Card>
   );
 }
 
-export function CoordinatesLine({ address }: { address: SavedAddress }) {
-  if (!address.coordinate)
+export function CoordinatesLine({ coordinate, accuracy }: { coordinate: LatLng | null; accuracy?: number | null }) {
+  if (!coordinate)
     return (
       <AppText variant="caption" color="textSecondary">
-        Location not confirmed
+        Location not available
       </AppText>
     );
   return (
     <AppText variant="caption" color="textSecondary">
-      {formatCoordinate(address.coordinate.latitude, address.coordinate.longitude)}
-      {address.gpsAccuracyMeters != null ? ` · ±${Math.round(address.gpsAccuracyMeters)} m` : ''}
+      {formatCoordinate(coordinate.latitude, coordinate.longitude)}
+      {accuracy != null ? ` · ±${Math.round(accuracy)} m` : ''}
     </AppText>
-  );
-}
-
-/** Honest landmark matching results with manual confirmation for anything unclear. */
-export function LandmarkMatches({ matches, onPick, onFocus }: { matches: LandmarkMatch[]; onPick?: (landmark: string, place: PlaceResult) => void; onFocus?: (p: PlaceResult) => void }) {
-  if (!matches.length)
-    return (
-      <AppText variant="callout" color="textSecondary">
-        No landmarks to match.
-      </AppText>
-    );
-  return (
-    <View style={{ gap: spacing.sm }}>
-      {matches.map((m) => {
-        const tone = m.status === 'matched' || m.status === 'confirmed' ? 'success' : m.status === 'ambiguous' ? 'warning' : m.status === 'demo' ? 'warning' : 'error';
-        const label = { matched: 'Found nearby', confirmed: 'Confirmed by you', ambiguous: 'Several matches — pick one', unresolved: 'Not found — confirm on map', demo: 'Demo data' }[m.status];
-        return (
-          <View key={m.landmark} style={styles.match}>
-            <View style={[styles.row, { justifyContent: 'space-between' }]}>
-              <AppText variant="bodyMedium" style={{ flex: 1 }}>
-                {m.landmark}
-              </AppText>
-              <Tag label={label} tone={tone} />
-            </View>
-            {m.place ? (
-              <PressableScale onPress={() => onFocus?.(m.place!)} accessibilityLabel={`Show ${m.place.name} on map`}>
-                <AppText variant="callout" color="blue">
-                  {m.place.name}
-                  {m.place.distanceMeters != null ? ` · ${formatDistance(m.place.distanceMeters)} from pin` : ''}
-                </AppText>
-              </PressableScale>
-            ) : null}
-            {m.status === 'ambiguous' && m.candidates?.length ? (
-              <View style={{ gap: 6, marginTop: 4 }}>
-                {m.candidates.map((c) => (
-                  <PressableScale key={c.id} onPress={() => onPick?.(m.landmark, c)} style={styles.candidate} accessibilityLabel={`Choose ${c.name}`}>
-                    <Icon name="map-pin" size={14} color="blue" />
-                    <View style={{ flex: 1 }}>
-                      <AppText variant="callout" weight="medium">
-                        {c.name}
-                      </AppText>
-                      <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-                        {[c.address, c.distanceMeters != null ? formatDistance(c.distanceMeters) : null].filter(Boolean).join(' · ')}
-                      </AppText>
-                    </View>
-                  </PressableScale>
-                ))}
-              </View>
-            ) : null}
-            {m.status === 'unresolved' ? (
-              <AppText variant="caption" color="textSecondary">
-                We couldn’t find this landmark on the map. Drag the pin to your door — the agent will still see the landmark in your words.
-              </AppText>
-            ) : null}
-          </View>
-        );
-      })}
-    </View>
   );
 }
 
@@ -222,6 +164,4 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
   stepNum: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.backgroundAlt, alignItems: 'center', justifyContent: 'center' },
   pin: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
-  match: { gap: 4, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border },
-  candidate: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
 });
