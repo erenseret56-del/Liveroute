@@ -271,13 +271,14 @@ export function parseAddressLocally(transcript: string, language: string): Struc
   const leftovers: string[] = [];
   let gateDescription: string | null = null;
   let destinationNote: string | null = null;
+  let buildingDescription: string | null = null;
 
   for (const seg of segments) {
     const lower = seg.toLowerCase();
-    const landmark = extractLandmark(seg, lower);
+    const isDestination = !!(findWord(lower, DESTINATION_WORDS) || findWord(seg, DESTINATION_WORDS.filter((w) => !isLatin(w))));
+    const landmark = extractLandmark(seg, lower, isDestination);
     const maneuver = detectManeuver(lower) ?? detectManeuver(seg);
     const clues = extractVisualClues(seg, lower);
-    const isDestination = !!(findWord(lower, DESTINATION_WORDS) || findWord(seg, DESTINATION_WORDS.filter((w) => !isLatin(w))));
     const isStreet = !!(findWord(lower, STREET_WORDS) || findWord(seg, STREET_WORDS.filter((w) => !isLatin(w))));
     const hasGate = !!(findWord(lower, GATE_WORDS) || findWord(seg, GATE_WORDS.filter((w) => !isLatin(w))));
     const side = detectSide(lower);
@@ -311,8 +312,14 @@ export function parseAddressLocally(transcript: string, language: string): Struc
 
     if (isDestination) {
       const clue = clues[0];
+      const type = buildingType(seg, lower);
+      if (type) {
+        const clueObject = clue?.split(' ').pop()?.toLowerCase();
+        buildingDescription = !clue ? type : clueObject === type.toLowerCase() ? clue : `${type} with ${clue.toLowerCase()}`;
+      }
+      const noun = type && type !== 'House' ? type.toLowerCase() : 'house';
       destinationNote = clue
-        ? `Look for the house with the ${clue.toLowerCase()}${side ? ` on your ${side}` : ''}`
+        ? `Look for the ${noun} with the ${clue.toLowerCase()}${side ? ` on your ${side}` : ''}`
         : side
           ? `The house is on your ${side}`
           : null;
