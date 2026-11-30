@@ -1,5 +1,3 @@
-export type Role = 'customer' | 'agent';
-
 export type LanguageCode = 'te' | 'hi' | 'en' | 'kn' | 'ta' | 'ml' | 'bn' | 'mr' | 'hinglish';
 
 export interface Language {
@@ -20,7 +18,7 @@ export type Maneuver = 'left' | 'right' | 'straight' | 'uturn' | 'arrive' | 'oth
 export interface DirectionStep {
   step: number;
   instruction: string;
-  /** The customer's original words for this step, in the original language. */
+  /** The speaker's original words for this step, in the original language. */
   original?: string;
   maneuver?: Maneuver;
 }
@@ -52,8 +50,6 @@ export interface StructuredAddress {
   source: ResultSource;
 }
 
-export type LandmarkMatchStatus = 'matched' | 'ambiguous' | 'unresolved' | 'confirmed' | 'demo';
-
 export interface PlaceResult {
   id: string;
   name: string;
@@ -63,73 +59,82 @@ export interface PlaceResult {
   source: ResultSource;
 }
 
-export interface LandmarkMatch {
-  landmark: string;
-  status: LandmarkMatchStatus;
-  place?: PlaceResult;
-  candidates?: PlaceResult[];
+// ---------------------------------------------------------------------------
+// Delivery platforms & orders
+// ---------------------------------------------------------------------------
+
+export type PlatformId = 'swiggy' | 'zomato' | 'other';
+
+/**
+ * How LiveRoute is connected to a platform.
+ * - `demo`: clearly labelled sample orders from the demo adapter
+ * - `connected`: authorised partner integration (not available in this prototype)
+ * - `unavailable`: no integration configured
+ */
+export type PlatformConnection = 'demo' | 'connected' | 'unavailable';
+
+export interface PlatformInfo {
+  id: PlatformId;
+  name: string;
+  description: string;
+  /** Small accent used for the monogram dot only. */
+  accent: string;
+  monogram: string;
 }
 
-export type AddressKind = 'home' | 'work' | 'other';
+export type OrderStatus = 'assigned' | 'picked_up' | 'en_route' | 'arriving' | 'delivered';
 
-export interface SavedAddress {
+export interface ActiveOrder {
   id: string;
-  label: string;
-  kind: AddressKind;
-  /** Short human-readable area line, e.g. "Jayanagar 9th Block, Bengaluru". */
-  areaLine: string;
+  platform: PlatformId;
+  /** Order code as shown in the platform app. */
+  orderCode: string;
+  /** Masked customer identifier as the platform shows it (e.g. "Priya S. · ••21"). */
+  customerRef: string;
+  customerLanguage: LanguageCode;
+  addressText: string;
+  locality: string;
   coordinate: LatLng | null;
-  /** True once the customer confirmed the doorstep pin on the map. */
-  locationVerified: boolean;
-  gpsAccuracyMeters: number | null;
-  structured: StructuredAddress;
-  landmarkMatches: LandmarkMatch[];
-  digipin: string | null;
-  isDefault: boolean;
+  /** Landmarks the customer typed on the platform. */
+  landmarks: string[];
+  /** Delivery instructions the customer typed on the platform. */
+  instructions: string;
+  itemsSummary: string;
+  status: OrderStatus;
+  earnings: number;
+  pickup: { name: string; coordinate: LatLng };
+  placedAt: string;
+  pickedUpAt: string | null;
+  deliveredAt: string | null;
+  /** Doorstep directions captured from a confirmed customer call. */
+  callDirections: StructuredAddress | null;
+  agentPosition: LatLng | null;
+  remainingMeters: number | null;
   isDemo: boolean;
-  /** Increments every time an agent correction is applied. */
+}
+
+/**
+ * Shared doorstep knowledge, keyed by a normalised address. Learned from calls and
+ * agents' spoken corrections, and reused for every platform that delivers there.
+ */
+export interface AddressMemory {
+  id: string;
+  addressKey: string;
+  addressText: string;
+  locality: string;
+  coordinate: LatLng | null;
+  structured: StructuredAddress;
+  digipin: string | null;
   version: number;
+  isDemo: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-export type DeliveryStatus =
-  | 'confirmed'
-  | 'assigned'
-  | 'picked_up'
-  | 'approaching'
-  | 'near'
-  | 'delivered';
-
-export interface Delivery {
-  id: string;
-  orderId: string;
-  addressId: string;
-  customerName: string;
-  customerPhone: string;
-  customerLanguage: LanguageCode;
-  agentName: string;
-  agentPhone: string;
-  itemsSummary: string;
-  status: DeliveryStatus;
-  pickup: { name: string; coordinate: LatLng };
-  agentPosition: LatLng | null;
-  customerSharingLocation: boolean;
-  customerLocation: LatLng | null;
-  remainingMeters: number | null;
-  etaMinutes: number | null;
-  earnings: number;
-  createdAt: string;
-  assignedAt: string | null;
-  pickedUpAt: string | null;
-  deliveredAt: string | null;
-  isDemo: boolean;
-}
-
 export interface AddressCorrection {
   id: string;
-  addressId: string;
-  deliveryId: string;
+  memoryId: string;
+  orderId: string;
   agentName: string;
   voiceTranscript: string;
   originalInstructions: DirectionStep[];
