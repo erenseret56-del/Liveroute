@@ -26,11 +26,14 @@ export interface VoiceCaptureProps {
   demoText: string | null;
   initialMode?: 'speak' | 'type';
   typePlaceholder: string;
+  /** When set, recording can't start (e.g. consent not yet confirmed). */
+  blockedReason?: string | null;
+  demoLabel?: string;
   validate?: (text: string) => string | null;
   onTranscript: (text: string, source: ResultSource, audioUri: string | null) => void;
 }
 
-export function VoiceCapturePanel({ language, languageLabel, sttProvider, demoText, initialMode = 'speak', typePlaceholder, validate, onTranscript }: VoiceCaptureProps) {
+export function VoiceCapturePanel({ language, languageLabel, sttProvider, demoText, initialMode = 'speak', typePlaceholder, validate, onTranscript, blockedReason, demoLabel }: VoiceCaptureProps) {
   const rec = useVoiceRecorder();
   const [mode, setMode] = useState<'speak' | 'type'>(initialMode);
   const [typed, setTyped] = useState('');
@@ -91,14 +94,14 @@ export function VoiceCapturePanel({ language, languageLabel, sttProvider, demoTe
 
       {mode === 'speak' ? (
         <Card style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl }}>
-          <ListeningDot active={recording} label={statusLabel} />
+          <ListeningDot active={recording} label={blockedReason && rec.phase === 'idle' ? blockedReason : statusLabel} />
           <Waveform active={recording} level={rec.level} hasMetering={rec.hasMetering} />
           <AppText style={[typography.mono, { fontSize: 28, color: recording ? colors.navy : colors.textSecondary }]} accessibilityLabel={`Duration ${formatClock(rec.durationMs)}`}>
             {formatClock(rec.durationMs)}
           </AppText>
           <MicButton
             active={recording || paused}
-            disabled={rec.phase === 'requesting' || transcribing}
+            disabled={rec.phase === 'requesting' || transcribing || (!!blockedReason && !(recording || paused))}
             label={recording || paused ? 'Stop recording' : 'Start recording'}
             onPress={() => (recording || paused ? rec.stop() : rec.start())}
           />
