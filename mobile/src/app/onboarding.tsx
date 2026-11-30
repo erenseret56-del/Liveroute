@@ -72,7 +72,7 @@ export default function Onboarding() {
 
   const finish = () => {
     update({ onboarded: true });
-    router.replace('/role');
+    router.replace('/platform');
   };
 
   const go = (i: number) => {
