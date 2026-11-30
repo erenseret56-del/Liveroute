@@ -4,7 +4,7 @@
  */
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ import type { LiveMapHandle, MapMarker } from '@/components/maps/mapTypes';
 import { colors, elevation, MAX_CONTENT_WIDTH, radius, spacing } from '@/constants/theme';
 import { useApp } from '@/contexts/AppContext';
 import { STATUS_ORDER, useData } from '@/contexts/DataContext';
+import { directionsForOrder } from '@/services/memory/memory';
 import { useToast } from '@/contexts/ToastContext';
 import { useCurrentLocation } from '@/hooks/useCurrentLocation';
 import { ARRIVAL_RADIUS_M, useRideTracker, type PositionMode } from '@/hooks/useRideTracker';
@@ -43,10 +44,11 @@ export function NavigationView({ deliveryId, embedded = false }: { deliveryId: s
   const app = useApp();
   const data = useData();
   const toast = useToast();
-  const d = data.getDelivery(deliveryId);
-  const address = d ? data.getAddress(d.addressId) : undefined;
-  const dest = address?.coordinate ?? null;
-  const s = address?.structured;
+  const d = data.getOrder(deliveryId);
+  const memory = d ? data.memoryFor(d) : undefined;
+  const directions = d ? directionsForOrder(d, memory) : null;
+  const dest = d?.coordinate ?? null;
+  const s = directions?.structured;
   const prefs = app.agentPrefs;
 
   const [mode, setMode] = useState<PositionMode>('simulated');
