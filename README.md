@@ -1,43 +1,52 @@
-# LiveRoute — Voice-to-Route Last-Mile Delivery
+# LiveRoute — AI companion for delivery partners
 
-Customers **speak** their address the way they would tell a friend (“Shiv mandir wali galli, ek left, phir seedha, neeli gate wala ghar”). LiveRoute turns it into structured directions and a map route, guides the agent hands-free in their own language, and learns each doorstep from the agents’ spoken corrections.
+Delivery partners on Swiggy, Zomato and other platforms get calls like *“Medical shop ke paas aao, wahan se left lena, phir blue gate wala apartment.”* LiveRoute captures the customer’s spoken directions (with consent), works out **which of the partner’s active orders is calling**, navigates to the exact doorstep, and learns from the partner’s spoken corrections so the next delivery to that door is easy.
+
+**Customers never install LiveRoute.** They stay on their delivery app. The delivery partner is the only user.
 
 ```
 LIVEROUTE/
 ├── mobile/      Expo SDK 58 · React Native 0.88 · TypeScript · Expo Router · Reanimated 4
 ├── backend/     Node + Express 5 + TypeScript — holds every secret key
-└── supabase/    Postgres schema, relationships and Row Level Security
+└── supabase/    Postgres schema with Row Level Security (partner-owned data)
 ```
+
+## Flow
+
+```
+Splash → Partner onboarding → Select Swiggy / Zomato / Other → Dashboard
+  → Active orders → Customer calls (in the platform app) → LiveRoute call assistant
+  → Capture audio with consent → Speech-to-text → AI address extraction
+  → Match spoken clues against active orders → Ranked customers → Partner confirms
+  → Map navigation → Arrival / doorstep clues → Delivery complete
+  → Spoken correction → Address memory (used for future matching)
+```
+
+Bottom navigation: **Home · Orders · Find Customer · History · Profile**.
 
 ---
 
 ## 1. Run it
 
-**Requirements:** Node 22, 24 or 26. Expo SDK 58 lists those versions; it was tested here on Node 25, which prints engine warnings but works. You also need the Expo Go app (SDK 58) on a phone, or a web browser.
-
-### Backend (optional; the app has a demo mode without it)
+**Requirements:** Node 22, 24 or 26 (Expo SDK 58 supports those; Node 25 works with engine warnings), and Expo Go (SDK 58) on a phone or a web browser.
 
 ```bash
+# Backend (optional — the app has a demo mode without it)
 cd backend
 cp .env.example .env        # add any keys you have (see §2)
 npm install
 npm run dev                 # http://localhost:4000/api/health
-```
 
-### Mobile app
-
-```bash
+# Mobile app
 cd mobile
 npm install
-cp .env.example .env        # set EXPO_PUBLIC_API_URL (see below)
-npx expo start              # press w for web, or scan the QR code with Expo Go
+cp .env.example .env        # EXPO_PUBLIC_API_URL=http://<your-LAN-IP>:4000 on a phone
+npx expo start              # w for web, or scan the QR code with Expo Go
 ```
 
-- **On a phone:** set `EXPO_PUBLIC_API_URL=http://<your-computer-LAN-IP>:4000`. A phone can’t reach `localhost`.
-- **No backend:** leave `EXPO_PUBLIC_API_URL` empty. The app runs in **Demo mode** (see §3).
-- **Web:** `npx expo start --web`. Maps use Leaflet with OpenStreetMap tiles; iOS and Android use native maps.
+Leave `EXPO_PUBLIC_API_URL` empty to run fully in **demo mode** (§3).
 
-### Checks
+Checks:
 
 ```bash
 cd mobile  && npx tsc --noEmit && npx expo lint && npx expo-doctor
