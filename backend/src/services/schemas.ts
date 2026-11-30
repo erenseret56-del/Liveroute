@@ -45,5 +45,25 @@ export const TranslateBody = z.object({
   target: z.string().min(2).max(10),
   targetLabel: z.string().max(60).optional(),
 });
+const MatchCandidateInput = z.object({
+  orderId: z.string().min(1).max(64),
+  addressText: z.string().max(300),
+  locality: z.string().max(120),
+  landmarks: z.array(z.string().max(120)).max(10),
+  instructions: z.string().max(600),
+  memory: z
+    .object({
+      landmarks: z.array(z.string()).max(10),
+      visualClues: z.array(z.string()).max(10),
+      gate: z.string().nullable(),
+      directions: z.array(z.string()).max(20),
+    })
+    .nullable(),
+});
+export const MatchBody = z.object({ spoken: StructuredAddressSchema.passthrough(), candidates: z.array(MatchCandidateInput).min(1).max(30) });
+export const MatchRankingSchema = z.object({
+  rankings: z.array(z.object({ orderId: z.string(), score: z.number().min(0).max(1), explanation: z.string() })),
+});
+
 export const RouteBody = z.object({ from: LatLngSchema, to: LatLngSchema });
 export const PlacesBody = z.object({ query: z.string().min(1).max(200), near: LatLngSchema.optional() });
