@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 
+import { PlatformMark } from '@/components/cards/OrderCards';
 import { ServiceStatusSheet } from '@/components/cards/ServiceStatus';
 import { AppText } from '@/components/common/AppText';
 import { BottomSheet } from '@/components/common/BottomSheet';
@@ -13,11 +14,12 @@ import { Avatar, Card, ListRow, Tag } from '@/components/common/Surfaces';
 import { LanguagePicker } from '@/components/voice/LanguageSelector';
 import { spacing } from '@/constants/theme';
 import { getLanguage } from '@/constants/languages';
+import { getPlatform } from '@/constants/platforms';
 import { useApp } from '@/contexts/AppContext';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
 import { speak } from '@/services/speech/tts';
-import type { Role, UserProfile } from '@/types';
+import type { UserProfile } from '@/types';
 import { validateEmail, validateName, validatePhone } from '@/utils/validation';
 
 function Group({ children }: { children: React.ReactNode }) {
@@ -61,14 +63,15 @@ function PersonalSheet({ visible, onClose, profile, onSave }: { visible: boolean
   );
 }
 
-export function ProfileSettings({ role }: { role: Role }) {
+/** Delivery-partner profile and settings. */
+export function ProfileSettings() {
   const app = useApp();
   const data = useData();
   const toast = useToast();
   const [sheet, setSheet] = useState<'personal' | 'status' | 'logout' | 'reset' | null>(null);
   const [locPerm, setLocPerm] = useState<'granted' | 'denied' | 'undetermined' | 'unknown'>('unknown');
-  const profile = role === 'customer' ? app.customerProfile : app.agentProfile;
-  const language = role === 'customer' ? app.customerLanguage : app.agentLanguage;
+  const profile = app.agentProfile;
+  const platform = getPlatform(app.platform);
 
   const refreshPerm = async () => {
     try {
@@ -97,13 +100,13 @@ export function ProfileSettings({ role }: { role: Role }) {
       <Header back={false} title="Profile" />
       <FadeIn>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }} onPress={() => setSheet('personal')} accessibilityLabel="Edit personal details">
-          <Avatar name={profile.name} size={56} tone={role === 'agent' ? 'champagne' : 'soft'} />
+          <Avatar name={profile.name} size={56} tone="champagne" />
           <View style={{ flex: 1 }}>
             <AppText variant="headline">{profile.name}</AppText>
             <AppText variant="callout" color="textSecondary">
               {profile.phone}
             </AppText>
-            <Tag label={role === 'customer' ? 'Customer' : 'Delivery agent'} tone={role === 'customer' ? 'info' : 'champagne'} style={{ marginTop: 6 }} />
+            <Tag label="Delivery partner" tone="champagne" style={{ marginTop: 6 }} />
           </View>
         </Card>
       </FadeIn>
