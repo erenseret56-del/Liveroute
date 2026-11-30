@@ -1,50 +1,48 @@
 /**
- * Local data store for addresses, deliveries and agent corrections.
- * Persisted on-device with AsyncStorage so the single-device demo (customer and
- * agent on one phone) works end to end. The backend exposes the same entities
- * over Supabase (see backend/ and supabase/migrations) for multi-device use.
+ * Delivery-partner data store: active orders (from the platform adapter), shared
+ * address memory, spoken corrections and call sessions. Persisted on-device; the
+ * backend exposes the same entities over Supabase for multi-device use.
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { buildDemoState, DEMO_AGENT, DEMO_CUSTOMER, DEMO_HUB } from '@/data/demo';
+import { buildDemoState } from '@/data/demo';
 import { applyCorrection, type CorrectionProposal } from '@/services/ai/corrections';
+import { encodeDigipin, isWithinDigipinBounds } from '@/services/digipin/digipin';
+import { addressKey } from '@/services/memory/addressKey';
+import { directionsForOrder, findMemory } from '@/services/memory/memory';
 import { loadJson, saveJson, STORAGE_KEYS } from '@/services/storage/storage';
-import type { AddressCorrection, Delivery, DeliveryStatus, LanguageCode, SavedAddress } from '@/types';
-import { orderId, uid } from '@/utils/id';
+import type { ActiveOrder, AddressCorrection, AddressMemory, CallSession, OrderStatus, PlatformId, StructuredAddress } from '@/types';
+import { uid } from '@/utils/id';
 
 interface DataState {
-  addresses: SavedAddress[];
-  deliveries: Delivery[];
+  orders: ActiveOrder[];
+  memories: AddressMemory[];
   corrections: AddressCorrection[];
+  calls: CallSession[];
 }
 
-export const STATUS_ORDER: DeliveryStatus[] = ['confirmed', 'assigned', 'picked_up', 'approaching', 'near', 'delivered'];
+export const STATUS_ORDER: OrderStatus[] = ['assigned', 'picked_up', 'en_route', 'arriving', 'delivered'];
 
 interface DataContextValue extends DataState {
   hydrated: boolean;
-  getAddress: (id: string) => SavedAddress | undefined;
-  getDelivery: (id: string) => Delivery | undefined;
-  saveAddress: (a: SavedAddress) => void;
-  deleteAddress: (id: string) => void;
-  setDefaultAddress: (id: string) => void;
-  createDelivery: (addressId: string, customerLanguage: LanguageCode, customerName?: string, customerPhone?: string) => Delivery;
-  updateDelivery: (id: string, patch: Partial<Delivery>) => void;
-  setDeliveryStatus: (id: string, status: DeliveryStatus) => void;
-  saveCorrection: (input: {
-    addressId: string;
-    deliveryId: string;
-    agentName: string;
-    transcript: string;
-    proposal: CorrectionProposal;
-  }) => AddressCorrection | null;
-  correctionsFor: (addressId: string) => AddressCorrection[];
+  getOrder: (id: string) => ActiveOrder | undefined;
+  activeOrders: (platform: PlatformId | null) => ActiveOrder[];
+  deliveredOrders: () => ActiveOrder[];
+  memoryFor: (order: ActiveOrder) => AddressMemory | undefined;
+  getMemory: (id: string) => AddressMemory | undefined;
+  updateOrder: (id: string, patch: Partial<ActiveOrder>) => void;
+  setOrderStatus: (id: string, status: OrderStatus) => void;
+  saveCall: (call: CallSession) => void;
+  confirmMatch: (callId: string, orderId: string, structured: StructuredAddress) => void;
+  saveCorrection: (input: { orderId: string; agentName: string; transcript: string; proposal: CorrectionProposal }) => AddressCorrection | null;
+  correctionsFor: (memoryId: string) => AddressCorrection[];
   resetDemo: () => void;
 }
 
 const Ctx = createContext<DataContextValue | null>(null);
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<DataState>({ addresses: [], deliveries: [], corrections: [] });
+  const [state, setState] = useState<DataState>({ orders: [], memories: [], corrections: [], calls: [] });
   const [hydrated, setHydrated] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stateRef = useRef(state);
@@ -55,112 +53,89 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       const saved = await loadJson<DataState>(STORAGE_KEYS.data);
-      setState(saved && Array.isArray(saved.addresses) ? saved : buildDemoState());
+      setState(saved && Array.isArray(saved.orders) ? saved : buildDemoState());
       setHydrated(true);
     })();
   }, []);
 
-  // Debounced persistence (agent position updates arrive frequently during rides).
+  // Debounced persistence (position updates arrive frequently during rides).
   useEffect(() => {
     if (!hydrated) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => saveJson(STORAGE_KEYS.data, state), 400);
   }, [state, hydrated]);
 
-  const getAddress = useCallback((id: string) => state.addresses.find((a) => a.id === id), [state.addresses]);
-  const getDelivery = useCallback((id: string) => state.deliveries.find((d) => d.id === id), [state.deliveries]);
-
-  const saveAddress = useCallback((a: SavedAddress) => {
-    setState((s) => {
-      const exists = s.addresses.some((x) => x.id === a.id);
-      let addresses = exists ? s.addresses.map((x) => (x.id === a.id ? { ...a, updatedAt: new Date().toISOString() } : x)) : [a, ...s.addresses];
-      if (a.isDefault) addresses = addresses.map((x) => ({ ...x, isDefault: x.id === a.id }));
-      if (!addresses.some((x) => x.isDefault) && addresses.length) addresses[0] = { ...addresses[0], isDefault: true };
-      return { ...s, addresses };
-    });
-  }, []);
-
-  const deleteAddress = useCallback((id: string) => {
-    setState((s) => {
-      let addresses = s.addresses.filter((a) => a.id !== id);
-      if (addresses.length && !addresses.some((a) => a.isDefault)) addresses = addresses.map((a, i) => ({ ...a, isDefault: i === 0 }));
-      return { ...s, addresses };
-    });
-  }, []);
-
-  const setDefaultAddress = useCallback((id: string) => {
-    setState((s) => ({ ...s, addresses: s.addresses.map((a) => ({ ...a, isDefault: a.id === id })) }));
-  }, []);
-
-  const createDelivery = useCallback(
-    (addressId: string, customerLanguage: LanguageCode, customerName = DEMO_CUSTOMER.name, customerPhone = DEMO_CUSTOMER.phone) => {
-      const now = new Date().toISOString();
-      const d: Delivery = {
-        id: uid('d-'),
-        orderId: orderId(),
-        addressId,
-        customerName,
-        customerPhone,
-        customerLanguage,
-        agentName: DEMO_AGENT.name,
-        agentPhone: DEMO_AGENT.phone,
-        itemsSummary: 'Demo order · 3 items',
-        status: 'assigned',
-        pickup: DEMO_HUB,
-        agentPosition: null,
-        customerSharingLocation: false,
-        customerLocation: null,
-        remainingMeters: null,
-        etaMinutes: null,
-        earnings: 45,
-        createdAt: now,
-        assignedAt: now,
-        pickedUpAt: null,
-        deliveredAt: null,
-        isDemo: true,
-      };
-      setState((s) => ({ ...s, deliveries: [d, ...s.deliveries] }));
-      return d;
-    },
-    [],
+  const getOrder = useCallback((id: string) => state.orders.find((o) => o.id === id), [state.orders]);
+  const activeOrders = useCallback(
+    (platform: PlatformId | null) => state.orders.filter((o) => o.status !== 'delivered' && (!platform || o.platform === platform)),
+    [state.orders],
   );
+  const deliveredOrders = useCallback(
+    () => state.orders.filter((o) => o.status === 'delivered').sort((a, b) => (b.deliveredAt ?? '').localeCompare(a.deliveredAt ?? '')),
+    [state.orders],
+  );
+  const memoryFor = useCallback((order: ActiveOrder) => findMemory(order, state.memories), [state.memories]);
+  const getMemory = useCallback((id: string) => state.memories.find((m) => m.id === id), [state.memories]);
 
-  const updateDelivery = useCallback((id: string, patch: Partial<Delivery>) => {
-    setState((s) => ({ ...s, deliveries: s.deliveries.map((d) => (d.id === id ? { ...d, ...patch } : d)) }));
+  const updateOrder = useCallback((id: string, patch: Partial<ActiveOrder>) => {
+    setState((s) => ({ ...s, orders: s.orders.map((o) => (o.id === id ? { ...o, ...patch } : o)) }));
   }, []);
 
-  const setDeliveryStatus = useCallback((id: string, status: DeliveryStatus) => {
+  const setOrderStatus = useCallback((id: string, status: OrderStatus) => {
     const now = new Date().toISOString();
     setState((s) => ({
       ...s,
-      deliveries: s.deliveries.map((d) => {
-        if (d.id !== id) return d;
-        // Status only moves forward.
-        if (STATUS_ORDER.indexOf(status) < STATUS_ORDER.indexOf(d.status)) return d;
+      orders: s.orders.map((o) => {
+        if (o.id !== id || STATUS_ORDER.indexOf(status) < STATUS_ORDER.indexOf(o.status)) return o; // forward only
         return {
-          ...d,
+          ...o,
           status,
-          assignedAt: d.assignedAt ?? (STATUS_ORDER.indexOf(status) >= 1 ? now : null),
-          pickedUpAt: d.pickedUpAt ?? (STATUS_ORDER.indexOf(status) >= 2 ? now : null),
-          deliveredAt: status === 'delivered' ? now : d.deliveredAt,
-          remainingMeters: status === 'delivered' ? 0 : d.remainingMeters,
-          etaMinutes: status === 'delivered' ? 0 : d.etaMinutes,
+          pickedUpAt: o.pickedUpAt ?? (STATUS_ORDER.indexOf(status) >= 1 ? now : null),
+          deliveredAt: status === 'delivered' ? now : o.deliveredAt,
+          remainingMeters: status === 'delivered' ? 0 : o.remainingMeters,
         };
       }),
     }));
   }, []);
 
-  const saveCorrection = useCallback<DataContextValue['saveCorrection']>(({ addressId, deliveryId, agentName, transcript, proposal }) => {
-    const addr = stateRef.current.addresses.find((a) => a.id === addressId);
-    if (!addr) return null;
+  const saveCall = useCallback((call: CallSession) => {
+    setState((s) => ({ ...s, calls: [call, ...s.calls.filter((c) => c.id !== call.id)].slice(0, 50) }));
+  }, []);
+
+  const confirmMatch = useCallback((callId: string, orderId: string, structured: StructuredAddress) => {
+    setState((s) => ({
+      ...s,
+      calls: s.calls.map((c) => (c.id === callId ? { ...c, matchedOrderId: orderId, structured } : c)),
+      orders: s.orders.map((o) => (o.id === orderId ? { ...o, callDirections: structured } : o)),
+    }));
+  }, []);
+
+  const saveCorrection = useCallback<DataContextValue['saveCorrection']>(({ orderId, agentName, transcript, proposal }) => {
+    const order = stateRef.current.orders.find((o) => o.id === orderId);
+    if (!order) return null;
+    const existing = findMemory(order, stateRef.current.memories);
+    const base = directionsForOrder(order, existing).structured;
     const now = new Date().toISOString();
-    const created: AddressCorrection = {
+    const memory: AddressMemory = existing ?? {
+      id: uid('mem-'),
+      addressKey: addressKey(order.addressText),
+      addressText: order.addressText,
+      locality: order.locality,
+      coordinate: order.coordinate,
+      structured: base,
+      digipin: order.coordinate && isWithinDigipinBounds(order.coordinate) ? encodeDigipin(order.coordinate) : null,
+      version: 0,
+      isDemo: order.isDemo,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const correction: AddressCorrection = {
       id: uid('c-'),
-      addressId,
-      deliveryId,
+      memoryId: memory.id,
+      orderId,
       agentName,
       voiceTranscript: transcript,
-      originalInstructions: addr.structured.directions,
+      originalInstructions: base.directions,
       correctedInstructions: proposal.correctedInstructions,
       addedVisualClues: proposal.addedVisualClues,
       gateDescription: proposal.gateDescription,
