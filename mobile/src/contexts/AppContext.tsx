@@ -42,8 +42,8 @@ interface AppContextValue extends AppSettings {
   services: ServiceStatus;
   refreshServices: () => Promise<ServiceStatus>;
   update: (patch: Partial<AppSettings>) => void;
-  setRole: (role: Role | null) => void;
-  resetSettings: () => void;
+  setPlatform: (p: PlatformId) => void;
+  logout: () => void;
 }
 
 const Ctx = createContext<AppContextValue | null>(null);
@@ -91,12 +91,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [refreshServices]);
 
   const update = useCallback((patch: Partial<AppSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
-  const setRole = useCallback((role: Role | null) => setSettings((s) => ({ ...s, role })), []);
-  const resetSettings = useCallback(() => setSettings({ ...DEFAULTS, onboarded: true }), []);
+  const setPlatform = useCallback((platform: PlatformId) => setSettings((s) => ({ ...s, platform })), []);
+  const logout = useCallback(() => setSettings((s) => ({ ...s, platform: null, onboarded: false })), []);
 
   const value = useMemo<AppContextValue>(
-    () => ({ ...settings, hydrated, services, refreshServices, update, setRole, resetSettings }),
-    [settings, hydrated, services, refreshServices, update, setRole, resetSettings],
+    () => ({ ...settings, hydrated, services, refreshServices, update, setPlatform, logout }),
+    [settings, hydrated, services, refreshServices, update, setPlatform, logout],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
