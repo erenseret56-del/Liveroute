@@ -61,20 +61,3 @@ export function ConnectIllustration({ size = 220 }: { size?: number }) {
     </Svg>
   );
 }
-
-export function RoleIllustration({ kind, size = 72 }: { kind: 'customer' | 'agent'; size?: number }) {
-  return kind === 'customer' ? (
-    <Svg width={size} height={size} viewBox="0 0 72 72">
-      <Circle cx={36} cy={36} r={34} fill={colors.softBlue} />
-      <Circle cx={36} cy={29} r={9} stroke={N} strokeWidth={2.2} fill="none" />
-      <Path d="M20 54 c2 -10 9 -14 16 -14 s14 4 16 14" stroke={N} strokeWidth={2.2} fill="none" strokeLinecap="round" />
-      <Circle cx={53} cy={20} r={5} fill={C} />
-    </Svg>
-  ) : (
-    <Svg width={size} height={size} viewBox="0 0 72 72">
-      <Circle cx={36} cy={36} r={34} fill={colors.champagneSoft} />
-      <Path d="M22 38 L50 24 L40 52 L36 41 Z" stroke={N} strokeWidth={2.2} fill="none" strokeLinejoin="round" />
-      <Path d="M16 56 C 26 50, 30 60, 42 56" stroke={C} strokeWidth={2.2} fill="none" strokeLinecap="round" />
-    </Svg>
-  );
-}
