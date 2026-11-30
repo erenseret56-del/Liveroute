@@ -143,39 +143,36 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       source: proposal.source,
       createdAt: now,
     };
+    const updated: AddressMemory = { ...memory, structured: applyCorrection(base, proposal), version: memory.version + 1, updatedAt: now };
     setState((s) => ({
       ...s,
-      addresses: s.addresses.map((a) =>
-        a.id === addressId
-          ? { ...a, structured: applyCorrection(a.structured, proposal), version: a.version + 1, updatedAt: now }
-          : a,
-      ),
-      corrections: [created, ...s.corrections],
+      memories: existing ? s.memories.map((m) => (m.id === memory.id ? updated : m)) : [updated, ...s.memories],
+      corrections: [correction, ...s.corrections],
     }));
-    return created;
+    return correction;
   }, []);
 
-  const correctionsFor = useCallback((addressId: string) => state.corrections.filter((c) => c.addressId === addressId), [state.corrections]);
-
+  const correctionsFor = useCallback((memoryId: string) => state.corrections.filter((c) => c.memoryId === memoryId), [state.corrections]);
   const resetDemo = useCallback(() => setState(buildDemoState()), []);
 
   const value = useMemo<DataContextValue>(
     () => ({
       ...state,
       hydrated,
-      getAddress,
-      getDelivery,
-      saveAddress,
-      deleteAddress,
-      setDefaultAddress,
-      createDelivery,
-      updateDelivery,
-      setDeliveryStatus,
+      getOrder,
+      activeOrders,
+      deliveredOrders,
+      memoryFor,
+      getMemory,
+      updateOrder,
+      setOrderStatus,
+      saveCall,
+      confirmMatch,
       saveCorrection,
       correctionsFor,
       resetDemo,
     }),
-    [state, hydrated, getAddress, getDelivery, saveAddress, deleteAddress, setDefaultAddress, createDelivery, updateDelivery, setDeliveryStatus, saveCorrection, correctionsFor, resetDemo],
+    [state, hydrated, getOrder, activeOrders, deliveredOrders, memoryFor, getMemory, updateOrder, setOrderStatus, saveCall, confirmMatch, saveCorrection, correctionsFor, resetDemo],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
