@@ -82,7 +82,15 @@ const OBJECTS: Dict = {
 };
 
 const GATE_WORDS = ['gate', 'darwaza', 'darwaja', 'door', 'entrance', 'गेट', 'दरवाजा', 'దరవాజ', 'గేటు', 'గేట్', 'ಗೇಟ್', 'கேட்', 'ഗേറ്റ', 'গেট'];
-const DESTINATION_WORDS = ['ghar', 'house', 'makaan', 'makan', 'home', 'घर', 'मकान', 'ఇల్లు', 'ಮನೆ', 'வீடு', 'വീട്', 'বাড়ি', 'flat', 'building'];
+const DESTINATION_WORDS = ['ghar', 'house', 'makaan', 'makan', 'home', 'घर', 'मकान', 'ఇల్లు', 'ಮನೆ', 'வீடு', 'വീട്', 'বাড়ি', 'flat', 'building', 'apartment', 'apartments', 'villa', 'society', 'residency'];
+/** Words that describe the destination building itself, not a landmark on the way. */
+const BUILDING_TYPES: Dict = {
+  apartment: 'Apartment', apartments: 'Apartment', flat: 'Apartment', flats: 'Apartment', society: 'Apartment', residency: 'Apartment', complex: 'Building complex',
+  building: 'Building', villa: 'Villa', bungalow: 'Bungalow', ghar: 'House', house: 'House', makaan: 'House', makan: 'House', home: 'House',
+  'घर': 'House', 'मकान': 'House', 'ఇల్లు': 'House', 'ಮನೆ': 'House', 'வீடு': 'House', 'വീട്': 'House', 'বাড়ি': 'House',
+};
+/** Words that complete a landmark phrase: "medical" + "shop". */
+const LANDMARK_SUFFIX = new Set(['shop', 'store', 'stores', 'centre', 'center', 'hall', 'stand', 'stop', 'office', 'booth', 'stall', 'complex', 'school', 'hospital', 'bank', 'temple', 'mandir']);
 const STREET_WORDS = ['galli', 'gali', 'lane', 'road', 'street', 'cross', 'marg', 'गली', 'गल्ली', 'వీధి', 'ರಸ್ತೆ', 'தெரு', 'വഴി', 'গলি'];
 const STOPWORDS = new Set([
   'wali', 'wala', 'wale', 'ke', 'ki', 'ka', 'the', 'a', 'an', 'near', 'paas', 'pass', 'se', 'at', 'of', 'by', 'opposite', 'saamne', 'samne',
@@ -133,7 +141,7 @@ function detectSide(seg: string): 'left' | 'right' | null {
   return null;
 }
 
-function extractLandmark(original: string, lower: string): string | null {
+function extractLandmark(original: string, lower: string, skipBuilding = false): string | null {
   for (const [script, english] of Object.entries(SCRIPT_LANDMARKS)) {
     if (original.includes(script)) return `${english} (${script})`;
   }
@@ -149,12 +157,16 @@ function extractLandmark(original: string, lower: string): string | null {
   for (let i = 0; i < words.length; i++) {
     const kw = words[i];
     if (!(kw in LANDMARK_WORDS)) continue;
+    if (skipBuilding && kw in BUILDING_TYPES) continue;
+    if (kw === 'ground' && words[i + 1] === 'floor') continue; // "ground floor" is a floor, not a landmark
+    const suffix: string[] = [];
+    for (let j = i + 1; j < words.length && suffix.length < 1 && LANDMARK_SUFFIX.has(words[j]); j++) suffix.push(words[j]);
     const prefix: string[] = [];
     for (let j = i - 1; j >= 0 && prefix.length < 2; j--) {
       if (STOPWORDS.has(words[j]) || STREET_WORDS.includes(words[j])) break;
       prefix.unshift(words[j]);
     }
-    const phrase = [...prefix, kw].join(' ');
+    const phrase = [...prefix, kw, ...suffix].join(' ');
     return restoreCase(titleCase(phrase), original);
   }
   return null;
