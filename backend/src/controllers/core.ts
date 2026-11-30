@@ -2,9 +2,9 @@ import type { Request, Response } from 'express';
 
 import { providers } from '../config/env.js';
 import { HttpError } from '../middleware/errors.js';
-import { extractAddress, proposeCorrection } from '../services/gemini.js';
+import { extractAddress, proposeCorrection, rankCandidates } from '../services/gemini.js';
 import { reverse, route, searchPlaces } from '../services/maps.js';
-import { CorrectionBody, ExtractBody, LatLngSchema, PlacesBody, RouteBody, TranslateBody } from '../services/schemas.js';
+import { CorrectionBody, ExtractBody, LatLngSchema, MatchBody, PlacesBody, RouteBody, TranslateBody } from '../services/schemas.js';
 import { transcribe } from '../services/speech.js';
 import { translate } from '../services/translation.js';
 
@@ -29,6 +29,14 @@ export async function aiExtract(req: Request, res: Response) {
 export async function aiCorrection(req: Request, res: Response) {
   const { previous, transcript } = CorrectionBody.parse(req.body);
   res.json(await proposeCorrection(previous, transcript));
+}
+
+/** Rank the partner's active orders against the caller's spoken directions. */
+export async function aiMatch(req: Request, res: Response) {
+  const { spoken, candidates } = MatchBody.parse(req.body);
+  const r = await rankCandidates(spoken, candidates);
+  const ids = new Set(candidates.map((c) => c.orderId));
+  res.json({ rankings: r.rankings.filter((x) => ids.has(x.orderId)) });
 }
 
 export async function translateText(req: Request, res: Response) {
