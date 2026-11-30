@@ -11,31 +11,36 @@ import { spacing } from '@/constants/theme';
 
 const FAQ = [
   {
-    q: 'How does LiveRoute understand my spoken address?',
-    a: 'Your recording is transcribed by a speech-to-text service (Sarvam AI or Whisper, via the LiveRoute backend). An AI model (Gemini) then extracts landmarks, turns and visual clues. Without those services, an on-device rule parser is used and clearly labelled.',
+    q: 'Does LiveRoute record my calls automatically?',
+    a: 'No. LiveRoute never intercepts calls. You answer in your delivery app, put the customer on speaker, confirm they agreed, and capture through your microphone. Audio is discarded after transcription unless you choose to keep recordings.',
   },
   {
-    q: 'Is my voice stored?',
-    a: 'By default, recordings are discarded after transcription. You can change this under Profile → Privacy.',
+    q: 'How does LiveRoute find the right customer?',
+    a: 'The customer’s words are transcribed (Sarvam AI or Whisper via the LiveRoute backend) and structured into landmarks, turns and gate clues (Gemini, or an on-device parser). These are compared with every active order on your selected platform — landmarks, gate colour, turn direction, locality, building type and distance — and ranked with an explanation. You always confirm.',
+  },
+  {
+    q: 'Why does it say “Several orders fit”?',
+    a: 'When the top candidates score closely, LiveRoute won’t guess. Ask the customer for the last digits of the order ID or the gate colour, then pick.',
+  },
+  {
+    q: 'Can LiveRoute see my Swiggy or Zomato orders?',
+    a: 'Only through an authorised partner integration. This prototype uses a clearly labelled demo adapter with sample orders for each platform.',
+  },
+  {
+    q: 'What is address memory?',
+    a: 'Doorstep knowledge learned from confirmed calls and your spoken corrections. It is keyed by address, so it helps on every platform that delivers there.',
   },
   {
     q: 'What is a DIGIPIN?',
-    a: 'India Post’s 10-character digital address for a ~4 m × 4 m grid cell. LiveRoute computes it from your confirmed doorstep pin using the official open-source algorithm — it is never random.',
-  },
-  {
-    q: 'Why does the map say “Not found — confirm on map”?',
-    a: 'LiveRoute only marks a landmark as matched when a real map search returns it near your pin. If it can’t, it asks you to confirm instead of guessing.',
-  },
-  {
-    q: 'How do agent corrections work?',
-    a: 'After a delivery, the agent can speak a correction such as “the gate is behind the dairy”. LiveRoute turns it into updated directions and saves them for the next delivery.',
+    a: 'India Post’s 10-character digital address for a ~4 m × 4 m grid cell, computed from coordinates with the official open-source algorithm — never random.',
   },
 ];
 
 const DEMOS = [
-  { t: 'Demo 1 — Voice to route', s: 'Customer → Speak your address → pick Hinglish/Telugu → record → confirm → review → map → confirm doorstep.' },
-  { t: 'Demo 2 — Translation', s: 'Profile → Translation console. Customer Telugu, agent Hindi. Pick a phrase or speak; play the translation aloud.' },
-  { t: 'Demo 3 — Learning from corrections', s: 'Agent → deliver the demo order → record a correction → save. Then open the same address as the customer to see the improved directions.' },
+  { t: 'Find customer', s: 'Find Customer tab → confirm consent → pick “Hinglish · medical shop, blue gate” under Simulated calls (or record) → Find matching order → review ranked customers → select → Confirm customer & navigate.' },
+  { t: 'Deliver & correct', s: 'Navigation → Start ride → Skip to arrival zone → Confirm delivery → Record feedback → Type instead → Insert demo sample → Save correction.' },
+  { t: 'Memory in action', s: 'Profile → Address memory shows the updated doorstep. Calls to that address now match using the learned clues.' },
+  { t: 'Translation', s: 'Profile → Translation console. Customer Kannada, you Hindi. Pick a phrase or speak; play the translation aloud.' },
 ];
 
 function Faq({ q, a }: { q: string; a: string }) {
