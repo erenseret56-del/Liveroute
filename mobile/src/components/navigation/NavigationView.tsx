@@ -200,14 +200,12 @@ export function NavigationView({ deliveryId, embedded = false }: { deliveryId: s
 
   const markers = useMemo<MapMarker[]>(() => {
     const m: MapMarker[] = [];
-    if (dest) m.push({ id: 'dest', coordinate: dest, kind: 'destination', title: address?.label });
+    if (dest) m.push({ id: 'dest', coordinate: dest, kind: 'destination', title: d?.customerRef });
     if (ride.position) m.push({ id: 'agent', coordinate: ride.position, kind: 'agent', title: 'You' });
-    for (const lm of address?.landmarkMatches ?? []) if (lm.place && (lm.status === 'matched' || lm.status === 'confirmed')) m.push({ id: `lm-${lm.landmark}`, coordinate: lm.place.coordinate, kind: 'landmark', title: lm.landmark });
-    if (d?.customerSharingLocation && d.customerLocation) m.push({ id: 'cust', coordinate: d.customerLocation, kind: 'customer', title: 'Customer (shared)' });
     return m;
-  }, [dest, ride.position, address, d]);
+  }, [dest, ride.position, d]);
 
-  if (!d || !address || !s) return null;
+  if (!d || !s || !directions) return null;
 
   const turn = phase === 'road' ? ride.nextStep : steps[stepIndex] ? { instruction: steps[stepIndex].instruction, maneuver: steps[stepIndex].maneuver ?? 'other' } : null;
   const moving = running || mode === 'gps';
@@ -276,7 +274,7 @@ export function NavigationView({ deliveryId, embedded = false }: { deliveryId: s
               <View>
                 <AppText variant="title">{route.route ? formatDistance(ride.remainingMeters) : '—'}</AppText>
                 <AppText variant="caption" color="textSecondary">
-                  {route.route ? `${formatDuration(ride.remainingSeconds)} · ${d.customerName}` : route.error ? 'Route unavailable' : 'Loading route…'}
+                  {route.route ? `${formatDuration(ride.remainingSeconds)} · ${d.customerRef}` : route.error ? 'Route unavailable' : 'Loading route…'}
                 </AppText>
               </View>
               <View style={{ flexDirection: 'row', gap: spacing.xs, alignItems: 'center' }}>
