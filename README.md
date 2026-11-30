@@ -50,7 +50,12 @@ Checks:
 
 ```bash
 cd mobile  && npx tsc --noEmit && npx expo lint && npx expo-doctor
+cd mobile  && npm run check:digipin    # India Post reference vectors
+cd mobile  && npm run check:matching   # every demo call must rank its order first
 cd backend && npm run typecheck
+
+# End-to-end (headless Chrome/Edge against the Expo web build on :8081)
+cd tools/e2e && npm install && CHROME_PATH="/path/to/chrome" npm run partner
 ```
 
 ---

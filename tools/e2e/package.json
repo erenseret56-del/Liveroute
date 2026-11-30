@@ -1,0 +1,12 @@
+{
+  "name": "liveroute-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Headless end-to-end check of the delivery-partner flow against the Expo web build.",
+  "scripts": {
+    "partner": "node partner.mjs ./screenshots"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.1"
+  }
+}
