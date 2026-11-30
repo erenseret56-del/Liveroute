@@ -194,43 +194,37 @@ export function ProfileSettings() {
 
       <SectionHeader title="Notifications" />
       <Group>
-        <ListRow icon="bell" title="Delivery updates" right={<Toggle value={n.deliveryUpdates} onChange={(v) => app.update({ notifications: { ...n, deliveryUpdates: v } })} label="Delivery updates" />} chevron={false} />
-        <ListRow icon="map" title={role === 'customer' ? 'Arrival alerts (2 min away)' : 'New delivery alerts'} right={<Toggle value={n.arrivalAlerts} onChange={(v) => app.update({ notifications: { ...n, arrivalAlerts: v } })} label="Arrival alerts" />} chevron={false} />
+        <ListRow icon="bell" title="Order updates" right={<Toggle value={n.orderUpdates} onChange={(v) => app.update({ notifications: { ...n, orderUpdates: v } })} label="Order updates" />} chevron={false} />
+        <ListRow icon="map" title="Arrival alerts" right={<Toggle value={n.arrivalAlerts} onChange={(v) => app.update({ notifications: { ...n, arrivalAlerts: v } })} label="Arrival alerts" />} chevron={false} />
         <ListRow icon="gift" title="Offers & news" right={<Toggle value={n.promotions} onChange={(v) => app.update({ notifications: { ...n, promotions: v } })} label="Offers" />} chevron={false} />
       </Group>
 
       <SectionHeader title="Privacy" />
       <Group>
-        {role === 'customer' ? (
-          <ListRow icon="share-2" title="Share live location on arrival" subtitle="Ask before sharing, every time" right={<Toggle value={pv.shareLiveLocationOnArrival} onChange={(v) => app.update({ privacy: { ...pv, shareLiveLocationOnArrival: v } })} label="Share on arrival" />} chevron={false} />
-        ) : null}
-        <ListRow icon="mic" title="Keep voice recordings" subtitle="Off: audio is discarded after transcription" right={<Toggle value={pv.keepVoiceRecordings} onChange={(v) => app.update({ privacy: { ...pv, keepVoiceRecordings: v } })} label="Keep recordings" />} chevron={false} />
-        {role === 'customer' ? (
-          <ListRow icon="edit" title="Allow agent corrections" subtitle="Agents can improve your saved directions" right={<Toggle value={pv.allowCorrectionsFromAgents} onChange={(v) => app.update({ privacy: { ...pv, allowCorrectionsFromAgents: v } })} label="Allow corrections" />} chevron={false} />
-        ) : null}
+        <ListRow icon="check-square" title="Consent checklist before capture" subtitle="Confirm the customer agreed before recording a call" right={<Toggle value={pv.consentReminder} onChange={(v) => app.update({ privacy: { ...pv, consentReminder: v } })} label="Consent checklist" />} chevron={false} />
+        <ListRow icon="mic" title="Keep call recordings" subtitle="Off: audio is discarded after transcription" right={<Toggle value={pv.keepVoiceRecordings} onChange={(v) => app.update({ privacy: { ...pv, keepVoiceRecordings: v } })} label="Keep recordings" />} chevron={false} />
+        <ListRow icon="bookmark" title="Share doorstep knowledge" subtitle="Your corrections help the next partner at that door" right={<Toggle value={pv.shareAddressMemory} onChange={(v) => app.update({ privacy: { ...pv, shareAddressMemory: v } })} label="Share address memory" />} chevron={false} />
+      </Group>
+
+      <SectionHeader title="Tools" />
+      <Group>
+        <ListRow icon="bookmark" title="Address memory" subtitle={`${data.memories.length} learned doorstep${data.memories.length === 1 ? '' : 's'}`} onPress={() => router.push('/memory')} />
+        <ListRow icon="mic" title="Voice corrections" subtitle={`${data.corrections.length} saved`} onPress={() => router.push('/corrections')} />
+        <ListRow icon="message-circle" title="Translation console" subtitle="Talk to a customer in their language" onPress={() => router.push('/translate')} />
       </Group>
 
       <SectionHeader title="Support" />
       <Group>
         <ListRow icon="help-circle" title="Help & support" subtitle="FAQs, demo guide and contact" onPress={() => router.push('/settings/help')} />
         <ListRow icon="activity" title="Service status" subtitle={app.services.backend ? 'Backend connected' : 'Demo mode'} onPress={() => setSheet('status')} />
-        <ListRow icon="message-circle" title="Translation console" subtitle="Customer ⇄ agent live translation" onPress={() => router.push({ pathname: '/translate', params: { as: role } })} />
-      </Group>
-
-      <SectionHeader title="Demo" />
-      <Group>
-        <ListRow icon="repeat" title={`Switch to ${role === 'customer' ? 'delivery agent' : 'customer'}`} onPress={() => {
-          app.setRole(role === 'customer' ? 'agent' : 'customer');
-          router.replace(role === 'customer' ? '/agent/dashboard' : '/customer/home');
-        }} />
-        <ListRow icon="rotate-ccw" title="Reset demo data" subtitle="Restore sample addresses and deliveries" onPress={() => setSheet('reset')} />
+        <ListRow icon="rotate-ccw" title="Reset demo data" subtitle="Restore sample orders and address memory" onPress={() => setSheet('reset')} />
       </Group>
 
       <View style={{ marginTop: spacing.xl }}>
         <Button title="Log out" variant="danger" icon="log-out" onPress={() => setSheet('logout')} />
       </View>
       <AppText variant="caption" color="textTertiary" align="center" style={{ marginTop: spacing.md }}>
-        LiveRoute prototype · v1.0
+        LiveRoute for delivery partners · v2.0
       </AppText>
 
       <PersonalSheet
