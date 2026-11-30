@@ -150,6 +150,57 @@ export interface AddressCorrection {
   createdAt: string;
 }
 
+// ---------------------------------------------------------------------------
+// Call assistant & matching
+// ---------------------------------------------------------------------------
+
+export type MatchSignal = 'landmark' | 'visual' | 'direction' | 'locality' | 'building' | 'street' | 'proximity';
+
+export interface MatchClue {
+  signal: MatchSignal;
+  /** true = supports the match, false = contradicts it. */
+  supports: boolean;
+  text: string;
+}
+
+export interface MatchCandidate {
+  orderId: string;
+  /** 0…1 */
+  score: number;
+  signals: Partial<Record<MatchSignal, number>>;
+  clues: MatchClue[];
+  explanation: string;
+  usedMemory: boolean;
+  distanceMeters: number | null;
+  source: ResultSource;
+}
+
+export interface MatchResult {
+  candidates: MatchCandidate[];
+  /** Top two candidates are too close to call. */
+  ambiguous: boolean;
+  /** Best candidate is below the confidence floor. */
+  lowConfidence: boolean;
+  source: ResultSource;
+  fallbackReason: string | null;
+}
+
+export interface CallSession {
+  id: string;
+  platform: PlatformId;
+  language: LanguageCode;
+  transcript: string;
+  transcriptSource: ResultSource;
+  structured: StructuredAddress;
+  candidateOrderIds: string[];
+  matchedOrderId: string | null;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Routing, translation, speech
+// ---------------------------------------------------------------------------
+
 export interface RouteStep {
   instruction: string;
   distanceMeters: number;
@@ -178,6 +229,10 @@ export interface TranscriptionResult {
   source: ResultSource;
 }
 
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
 export interface UserProfile {
   name: string;
   phone: string;
@@ -185,15 +240,16 @@ export interface UserProfile {
 }
 
 export interface NotificationPrefs {
-  deliveryUpdates: boolean;
+  orderUpdates: boolean;
   arrivalAlerts: boolean;
   promotions: boolean;
 }
 
 export interface PrivacyPrefs {
-  shareLiveLocationOnArrival: boolean;
   keepVoiceRecordings: boolean;
-  allowCorrectionsFromAgents: boolean;
+  /** Show the consent checklist before every call capture. */
+  consentReminder: boolean;
+  shareAddressMemory: boolean;
 }
 
 export interface AgentPrefs {
