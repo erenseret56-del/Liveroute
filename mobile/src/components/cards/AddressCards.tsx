@@ -6,12 +6,11 @@ import { AppText } from '@/components/common/AppText';
 import { Button, IconButton } from '@/components/common/Button';
 import { Icon, type IconName } from '@/components/common/Icon';
 import { FadeIn } from '@/components/common/Layout';
-import { PressableScale } from '@/components/common/PressableScale';
 import { Card, DemoBadge, IconTile, Tag } from '@/components/common/Surfaces';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { useToast } from '@/contexts/ToastContext';
-import type { DirectionStep, LandmarkMatch, Maneuver, PlaceResult, SavedAddress } from '@/types';
-import { formatCoordinate, formatDistance } from '@/utils/format';
+import type { AddressMemory, DirectionStep, LatLng, Maneuver } from '@/types';
+import { formatCoordinate } from '@/utils/format';
 
 export const MANEUVER_ICON: Record<Maneuver, IconName> = {
   left: 'corner-up-left',
@@ -22,46 +21,45 @@ export const MANEUVER_ICON: Record<Maneuver, IconName> = {
   other: 'navigation-2',
 };
 
-const KIND_ICON: Record<SavedAddress['kind'], IconName> = { home: 'home', work: 'briefcase', other: 'map-pin' };
-
-export function AddressSummaryCard({ address, onPress, compact }: { address: SavedAddress; onPress?: () => void; compact?: boolean }) {
-  const s = address.structured;
+export function MemorySummaryCard({ memory, onPress, corrections = 0 }: { memory: AddressMemory; onPress?: () => void; corrections?: number }) {
+  const s = memory.structured;
   return (
-    <Card onPress={onPress} accessibilityLabel={`${address.label} address`}>
+    <Card onPress={onPress} accessibilityLabel={`Address memory for ${memory.addressText}`}>
       <View style={styles.row}>
-        <IconTile icon={KIND_ICON[address.kind]} tone={address.isDefault ? 'navy' : 'soft'} size={42} />
+        <IconTile icon="bookmark" tone="champagne" size={42} />
         <View style={{ flex: 1, gap: 2 }}>
-          <View style={[styles.row, { gap: 6 }]}>
-            <AppText variant="subtitle">{address.label}</AppText>
-            {address.isDefault ? <Tag label="Default" tone="champagne" /> : null}
-            {address.isDemo ? <DemoBadge /> : null}
-            {address.version > 1 ? <Tag label={`Updated by agent ×${address.version - 1}`} tone="success" icon="refresh-cw" /> : null}
+          <View style={[styles.row, { gap: 6, flexWrap: 'wrap' }]}>
+            <Tag label={`Version ${memory.version}`} tone="success" icon="refresh-cw" />
+            {corrections ? <Tag label={`${corrections} correction${corrections > 1 ? 's' : ''}`} tone="info" icon="mic" /> : null}
+            {memory.isDemo ? <DemoBadge /> : null}
           </View>
+          <AppText variant="subtitle" numberOfLines={1}>
+            {memory.addressText}
+          </AppText>
           <AppText variant="callout" color="textSecondary" numberOfLines={1}>
-            {s.landmarks[0] ? `Near ${s.landmarks[0]}` : 'No landmark'} · {address.areaLine || 'Area not set'}
+            {s.landmarks[0] ? `Near ${s.landmarks[0]} · ` : ''}
+            {memory.locality}
           </AppText>
         </View>
         {onPress ? <Icon name="chevron-right" size={18} color="textTertiary" /> : null}
       </View>
-      {!compact ? (
-        <View style={{ marginTop: spacing.sm, gap: 6 }}>
-          {s.directions.slice(0, 3).map((d) => (
-            <View key={d.step} style={[styles.row, { gap: 8 }]}>
-              <Icon name={MANEUVER_ICON[d.maneuver ?? 'other']} size={14} color="blue" />
-              <AppText variant="callout" numberOfLines={1} style={{ flex: 1 }}>
-                {d.instruction}
-              </AppText>
-            </View>
-          ))}
-          {s.visualClues.length ? (
-            <View style={styles.wrap}>
-              {s.visualClues.map((c) => (
-                <Tag key={c} label={c} tone="champagne" icon="eye" />
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+      <View style={{ marginTop: spacing.sm, gap: 6 }}>
+        {s.directions.slice(0, 3).map((d) => (
+          <View key={`${d.step}-${d.instruction}`} style={[styles.row, { gap: 8 }]}>
+            <Icon name={MANEUVER_ICON[d.maneuver ?? 'other']} size={14} color="blue" />
+            <AppText variant="callout" numberOfLines={1} style={{ flex: 1 }}>
+              {d.instruction}
+            </AppText>
+          </View>
+        ))}
+        {s.visualClues.length ? (
+          <View style={styles.wrap}>
+            {s.visualClues.map((c) => (
+              <Tag key={c} label={c} tone="champagne" icon="eye" />
+            ))}
+          </View>
+        ) : null}
+      </View>
     </Card>
   );
 }
